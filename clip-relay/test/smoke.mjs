@@ -40,9 +40,12 @@ await post(room,new Uint8Array([9]),'mac');
 const ev=await got2.catch(e=>null);
 ok(ev&&ev.size===1&&ev.dev==='mac','WebSocketで新着通知が届く');
 ws.close();
-// 9. 件数上限（30件）
-const room3='C'.repeat(43);for(let i=0;i<35;i++)await post(room3,new Uint8Array([i]));
-l=await list(room3);ok(l.items.length===30&&l.items[0].data===btoa('\x05'),'31件目以降は古いものから消える');
+// 9. 件数上限（60件）
+const room3='C'.repeat(43);for(let i=0;i<65;i++)await post(room3,new Uint8Array([i]));
+l=await list(room3);const more=await fetch(`${B}/r/${room3}/items?after=${l.items.at(-1).seq}`).then(r=>r.json());ok(l.items.length+more.items.length===60&&l.items[0].data===btoa('\x05'),'61件目以降は古いものから消える（一覧は50件ずつ）');
+// 9b. 動画を小分けにした分（6MB × 11）が、1つの部屋に収まる
+const room4=Array.from({length:43},()=>'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random()*26)]).join('');let allOk=true;for(let i=0;i<11;i++){const r=await post(room4,new Uint8Array(6*1024*1024).fill(i));if(r.status!==201)allOk=false}
+l=await list(room4);ok(allOk&&l.items.length===11,'動画 66MB 分（6MB × 11 件）を置ける');
 // 10. 削除
 r=await fetch(`${B}/r/${room}/items`,{method:'DELETE'});ok((await list(room)).items.length===0,'DELETEで全部消える');
 // 11. CORS

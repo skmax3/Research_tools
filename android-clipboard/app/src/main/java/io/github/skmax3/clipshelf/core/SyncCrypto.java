@@ -56,12 +56,19 @@ public final class SyncCrypto {
         public final String name;
         public final String mime;
         public final byte[] body;
+        /** 動画（kind が "video"）を小分けにしたときの、動画ごとの ID・何番目か（0 から）・全部で何個か */
+        public final String partId;
+        public final int index;
+        public final int count;
 
-        Opened(String kind, String name, String mime, byte[] body) {
+        Opened(String kind, String name, String mime, byte[] body, String partId, int index, int count) {
             this.kind = kind;
             this.name = name;
             this.mime = mime;
             this.body = body;
+            this.partId = partId;
+            this.index = index;
+            this.count = count;
         }
     }
 
@@ -141,6 +148,17 @@ public final class SyncCrypto {
         return seal(keys, utf8(meta), body, null);
     }
 
+    /**
+     * 動画の 1 つ分（小分けにしたうちの 1 つ）を暗号化する。メタ情報に id・i（0 から）・n（全部で何個）・size（動画全体の大きさ）が入る。
+     * id は 16 桁の 16 進数（0-9a-f）
+     */
+    public static byte[] sealVideoPart(Keys keys, String name, String mime, String id, int index, int count, long size, byte[] body)
+            throws GeneralSecurityException {
+        String meta = "{\"k\":\"video\",\"name\":" + MiniJson.quote(name) + ",\"mime\":" + MiniJson.quote(mime)
+                + ",\"id\":" + MiniJson.quote(id) + ",\"i\":" + index + ",\"n\":" + count + ",\"size\":" + size + "}";
+        return seal(keys, utf8(meta), body, null);
+    }
+
     /** 方式 1（端末で暗号化したもの）を開く。壊れている・鍵が違うときは例外 */
     public static Opened open(Keys keys, byte[] data) throws GeneralSecurityException {
         if (data.length <= 1 + 12 + 16 || data[0] != 1) throw new GeneralSecurityException("未対応の形式です");
@@ -190,7 +208,13 @@ public final class SyncCrypto {
         } catch (IllegalArgumentException e) {
             throw new GeneralSecurityException("メタ情報を読めません", e);
         }
-        return new Opened(str(meta, "k"), str(meta, "name"), str(meta, "mime"), Arrays.copyOfRange(plain, 4 + n, plain.length));
+        return new Opened(str(meta, "k"), str(meta, "name"), str(meta, "mime"), Arrays.copyOfRange(plain, 4 + n, plain.length),
+                str(meta, "id"), integer(meta, "i", 0), integer(meta, "n", 1));
+    }
+
+    private static int integer(Map<String, Object> m, String key, int fallback) {
+        Object v = m.get(key);
+        return v instanceof Double ? (int) Math.round((Double) v) : fallback;
     }
 
     private static String str(Map<String, Object> m, String key) {

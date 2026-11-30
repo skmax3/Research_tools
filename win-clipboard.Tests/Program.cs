@@ -44,6 +44,23 @@ var opened = SyncCrypto.Open(keys, Convert.FromHexString(vecSealedHex));
 Check("Web 版の暗号文を復号（本体）", Encoding.UTF8.GetString(opened.Body), vecBody);
 Check("Web 版の暗号文を復号（種類）", opened.Kind, "text");
 
+// 動画の小分け（Web 版が作った固定の値）
+const string vecVideoHex = "01000102030405060708090a0b7715f57dcb4cd950d51bc6c1c67a95f87f5854f9a9a8cdba7a522591dc725f37587e126576896ae9cbe2dd4ccf9bef28bb4fdca42a65d311235650667e22a6d32cecfbb874d98039abf131cd01a8dbf77e7bb70ddeeb45d652ff9841c1975cd812504723dc8f612f526b97006c8aaf6c9c1075615618e5ba1e";
+var vp = SyncCrypto.Open(keys, Convert.FromHexString(vecVideoHex));
+Check("動画: 種類", vp.Kind, "video");
+Check("動画: 名前", vp.Name, "a.mp4");
+Check("動画: 形式", vp.Mime, "video/mp4");
+Check("動画: ID", vp.Id, "0123456789abcdef");
+Check("動画: 何番目か", vp.Index.ToString(), "1");
+Check("動画: 全部で何個か", vp.Count.ToString(), "3");
+Check("動画: 本体", Hex(vp.Body), "010203040506070809");
+var vp2 = SyncCrypto.Open(keys, SyncCrypto.SealVideoPart(keys, "引用\"符.mp4", "video/mp4", "fedcba9876543210", 2, 5, 123456789L, new byte[] { 9, 8, 7 }));
+Check("動画: 往復（ID）", vp2.Id, "fedcba9876543210");
+Check("動画: 往復（番号と個数）", $"{vp2.Index}/{vp2.Count}", "2/5");
+Check("動画: 往復（名前）", vp2.Name, "引用\"符.mp4");
+Check("動画: 往復（本体）", Hex(vp2.Body), "090807");
+Check("動画: 動画でないものの個数は 1", opened.Count.ToString(), "1");
+
 var a = SyncCrypto.Seal(keys, "image", "a.jpg", "image/jpeg", new byte[] { 1, 2, 3, 255 });
 var b = SyncCrypto.Seal(keys, "image", "a.jpg", "image/jpeg", new byte[] { 1, 2, 3, 255 });
 Check("nonce は毎回違う", (Hex(a) == Hex(b)).ToString(), "False");
@@ -113,6 +130,48 @@ Check("リンク: 形（Web 版・Android 版と同じ）", link,
 Check("リンク: 往復（高速モードの鍵）", PairInfo.Parse("LINE で届いた文: " + link)?.Quick ?? "", quickCode);
 Check("リンク: 高速モードの鍵なし", PairInfo.Link(vecSecret, PairInfo.DefaultRelay, "").EndsWith("workers.dev").ToString(), "True");
 Check("新しく始める: 秘密は43文字", PairInfo.Fresh().Secret.Length.ToString(), "43");
+// 動画の小分け（VideoParts）
+Check("動画: 12MB は 2 個", VideoParts.PartCount(12L * 1024 * 1024).ToString(), "2");
+Check("動画: 12MB + 1 は 3 個", VideoParts.PartCount(12L * 1024 * 1024 + 1).ToString(), "3");
+Check("動画: 64MB は 11 個（受け取れる個数に収まる）", VideoParts.PartCount(VideoParts.MaxBytes).ToString(), "11");
+Check("動画: 空は 1 個", VideoParts.PartCount(0).ToString(), "1");
+Check("動画: ID は 16 桁の 16 進数", string.Join(",", new[] { "0123456789abcdef", "0123456789ABCDEF", "../../etc/passwd", "0123", "" }.Select(VideoParts.IsValidId)),
+    "True,False,False,False,False");
+Check("動画: 作った ID は正しい形", VideoParts.IsValidId(VideoParts.NewId()).ToString(), "True");
+Check("動画: 名前から区切りを除く", VideoParts.SafeName("../../a/b:c.mp4"), "_.._a_b_c.mp4");
+Check("動画: 名前の先頭のドットは除く", VideoParts.SafeName("..hidden.mov"), "hidden.mov");
+Check("動画: 名前が空なら既定", VideoParts.SafeName("  "), "動画.mp4");
+Check("動画: 長い名前は縮めて拡張子を残す", VideoParts.SafeName(new string('あ', 300) + ".mp4").EndsWith(".mp4").ToString(), "True");
+Check("動画: 拡張子がなければ形式から付ける", VideoParts.WithExtension("clip", "video/quicktime") + "," + VideoParts.WithExtension("clip", "video/mp4")
+    + "," + VideoParts.WithExtension("a.MOV", "video/mp4"), "clip.mov,clip.mp4,a.MOV");
+Check("動画: 拡張子から形式", string.Join(",", new[] { "a.mp4", "b.MOV", "c.webm", "d.txt" }.Select(f => VideoParts.MimeOf(f) ?? "なし")),
+    "video/mp4,video/quicktime,video/webm,なし");
+{
+    var root = Path.Combine(Path.GetTempPath(), "vp-test-" + Guid.NewGuid());
+    try
+    {
+        var id = "0123456789abcdef";
+        Check("動画: 最初の 1 つ（順不同）", VideoParts.Store(root, id, 2, 3, new byte[] { 6 }).ToString(), "False");
+        Check("動画: 同じ番号が重なっても数えない", VideoParts.Store(root, id, 2, 3, new byte[] { 6 }).ToString(), "False");
+        Check("動画: 個数が食い違うものは無視", VideoParts.Store(root, id, 1, 4, new byte[] { 4, 5 }).ToString(), "False");
+        Check("動画: 範囲外の番号は無視", VideoParts.Store(root, id, 3, 3, new byte[] { 1 }).ToString(), "False");
+        Check("動画: 不正な ID は無視", VideoParts.Store(root, "../x", 0, 3, new byte[] { 1 }).ToString(), "False");
+        Check("動画: 2 つ目", VideoParts.Store(root, id, 0, 3, new byte[] { 1, 2, 3 }).ToString(), "False");
+        Check("動画: 全部そろったら true", VideoParts.Store(root, id, 1, 3, new byte[] { 4, 5 }).ToString(), "True");
+        var dest = Path.Combine(root, "out", "動画.mp4");
+        Check("動画: つなぐ", VideoParts.Assemble(root, id, 3, dest).ToString(), "True");
+        Check("動画: 番号順につながっている", Hex(File.ReadAllBytes(dest)), "010203040506");
+        Check("動画: つないだら、置いてあった分は消える", Directory.Exists(Path.Combine(root, id)).ToString(), "False");
+        Check("動画: 足りないままつなぐと失敗", VideoParts.Assemble(root, id, 3, Path.Combine(root, "x.mp4")).ToString(), "False");
+        VideoParts.Store(root, "fedcba9876543210", 0, 2, new byte[] { 1 });
+        VideoParts.RemoveStale(root, TimeSpan.FromSeconds(-1));
+        Check("動画: 古い途中のものは消える", Directory.Exists(Path.Combine(root, "fedcba9876543210")).ToString(), "False");
+    }
+    finally
+    {
+        if (Directory.Exists(root)) Directory.Delete(root, true);
+    }
+}
 Check("でたらめは拒否", (PairInfo.Parse("でたらめ") is null).ToString(), "True");
 Check("空は拒否", (PairInfo.Parse("") is null).ToString(), "True");
 Check("短い秘密は拒否", (PairInfo.Parse("k=short") is null).ToString(), "True");

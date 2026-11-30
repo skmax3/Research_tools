@@ -8,6 +8,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -20,12 +21,23 @@ final class Clips {
         final String name;
         final String mime;
         final byte[] data;
+        /** 動画のとき: 送る動画の置き場所（uri か file のどちらか。大きいので、data には読み込まない）と、大きさ（分からなければ -1） */
+        final Uri uri;
+        final File file;
+        final long size;
 
         Content(String kind, String name, String mime, byte[] data) {
+            this(kind, name, mime, data, null, null, data.length);
+        }
+
+        Content(String kind, String name, String mime, byte[] data, Uri uri, File file, long size) {
             this.kind = kind;
             this.name = name;
             this.mime = mime;
             this.data = data;
+            this.uri = uri;
+            this.file = file;
+            this.size = size;
         }
     }
 
@@ -69,6 +81,10 @@ final class Clips {
         ContentResolver cr = context.getContentResolver();
         try {
             String mime = cr.getType(uri);
+            if (mime != null && mime.startsWith("video/")) {
+                // 動画は大きいので、ここでは読み込まない（送るときに、ファイルに写しながら小分けにする）
+                return new Content("video", displayName(cr, uri), mime, new byte[0], uri, null, sizeOf(cr, uri));
+            }
             if (mime == null || !mime.startsWith("image/")) return null;
             try (InputStream in = cr.openInputStream(uri)) {
                 if (in == null) return null;
@@ -77,6 +93,16 @@ final class Clips {
         } catch (IOException | SecurityException | IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /** URI の指すものの大きさ。分からなければ -1 */
+    private static long sizeOf(ContentResolver cr, Uri uri) {
+        try (Cursor c = cr.query(uri, new String[] {OpenableColumns.SIZE}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) return c.getLong(0);
+        } catch (RuntimeException e) {
+            // 大きさが取れなくても、送れる
+        }
+        return -1;
     }
 
     private static String displayName(ContentResolver cr, Uri uri) {

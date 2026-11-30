@@ -15,8 +15,8 @@ import { sniff, sealQuick } from "./quick.js";
 
 const TTL_MS = 24 * 60 * 60 * 1000;      // 24時間で自動削除
 const MAX_ITEM = 8 * 1024 * 1024;        // 1件の上限 8MB
-const MAX_ROOM = 40 * 1024 * 1024;       // 部屋の合計上限 40MB
-const MAX_ITEMS = 30;                    // 部屋に残す件数
+const MAX_ROOM = 160 * 1024 * 1024;      // 部屋の合計上限 160MB（動画は小分けにして送る。1本 64MB まで）
+const MAX_ITEMS = 60;                    // 部屋に残す件数
 const CHUNK = 1024 * 1024;               // 保存は1MBずつ（1行2MBの制限のため）
 const INLINE = 48 * 1024;                // これ以下は一覧に中身も入れる
 

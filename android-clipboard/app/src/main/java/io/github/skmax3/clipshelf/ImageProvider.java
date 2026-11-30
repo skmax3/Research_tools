@@ -38,6 +38,10 @@ public final class ImageProvider extends ContentProvider {
         if (lower.endsWith(".png")) return "image/png";
         if (lower.endsWith(".gif")) return "image/gif";
         if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".mp4")) return "video/mp4";
+        if (lower.endsWith(".mov")) return "video/quicktime";
+        if (lower.endsWith(".webm")) return "video/webm";
+        if (lower.endsWith(".3gp")) return "video/3gpp";
         return "image/jpeg";
     }
 
@@ -49,7 +53,7 @@ public final class ImageProvider extends ContentProvider {
         MatrixCursor cursor = new MatrixCursor(columns);
         Object[] row = new Object[columns.length];
         for (int i = 0; i < columns.length; i++) {
-            if (OpenableColumns.DISPLAY_NAME.equals(columns[i])) row[i] = file.getName();
+            if (OpenableColumns.DISPLAY_NAME.equals(columns[i])) row[i] = Inbox.displayNameFor(file);
             else if (OpenableColumns.SIZE.equals(columns[i])) row[i] = file.length();
         }
         cursor.addRow(row);

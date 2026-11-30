@@ -43,6 +43,7 @@ public final class PanelActivity extends Activity implements Inbox.Listener {
     private static final int BLUE = Color.rgb(10, 132, 255);
     private static final int PURPLE = Color.rgb(175, 82, 222);
     private static final int ORANGE = Color.rgb(255, 149, 0);
+    private static final int PINK = Color.rgb(255, 45, 85);
 
     private boolean dark;
     private int bg;
@@ -214,6 +215,7 @@ public final class PanelActivity extends Activity implements Inbox.Listener {
         switch (category) {
             case "link": return PURPLE;
             case "image": return ORANGE;
+            case "video": return PINK;
             default: return BLUE;
         }
     }
@@ -222,6 +224,7 @@ public final class PanelActivity extends Activity implements Inbox.Listener {
         switch (category) {
             case "link": return "リンク";
             case "image": return "画像";
+            case "video": return "動画";
             default: return "テキスト";
         }
     }
@@ -256,7 +259,7 @@ public final class PanelActivity extends Activity implements Inbox.Listener {
 
         chips.removeAllViews();
         chips.addView(chip("すべて", "all".equals(kindFilter), BLUE, v -> { kindFilter = "all"; render(); }));
-        for (String k : new String[] {"text", "link", "image"}) {
+        for (String k : new String[] {"text", "link", "image", "video"}) {
             final String kk = k;
             chips.addView(chip(categoryLabel(k), kk.equals(kindFilter), colorOf(k), v -> { kindFilter = kk.equals(kindFilter) ? "all" : kk; render(); }));
         }
@@ -310,7 +313,7 @@ public final class PanelActivity extends Activity implements Inbox.Listener {
 
         TextView meta = label((e.pinned ? "★ " : "") + categoryLabel(e.category()) + "　" + e.device + "・"
                 + new SimpleDateFormat("M/d HH:mm", Locale.JAPAN).format(new Date(e.time))
-                + ("image".equals(e.kind) ? "・" + sizeText(e.bytes()) : "・" + e.text.length() + "文字"), 12, true, color);
+                + ("text".equals(e.kind) ? "・" + e.text.length() + "文字" : "・" + sizeText(e.bytes())), 12, true, color);
         body.addView(meta);
 
         if ("text".equals(e.kind)) {
@@ -350,6 +353,24 @@ public final class PanelActivity extends Activity implements Inbox.Listener {
         Bitmap cached = thumbs.get(e.id);
         if (cached != null) return cached;
         if (e.file == null) return null;
+        if ("video".equals(e.kind)) {
+            // 動画は、最初のほうの 1 コマを見せる
+            android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+            try {
+                r.setDataSource(e.file.getPath());
+                Bitmap frame = r.getFrameAtTime(0);
+                if (frame != null) thumbs.put(e.id, frame);
+                return frame;
+            } catch (RuntimeException ex) {
+                return null;
+            } finally {
+                try {
+                    r.release();
+                } catch (RuntimeException ignored) {
+                    // 片付けに失敗しても、表示には影響しない
+                }
+            }
+        }
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(e.file.getPath(), bounds);
@@ -385,7 +406,12 @@ public final class PanelActivity extends Activity implements Inbox.Listener {
             String error;
             try {
                 byte[] data;
-                if ("text".equals(e.kind)) {
+                if ("video".equals(e.kind)) {
+                    // 動画は大きいので、読み込まずに、ファイルのまま小分けにして送る（履歴にはすでにある）
+                    String message = Sender.sendBlocking(app, new Clips.Content("video", e.name, e.mime, new byte[0], null, e.file, e.file.length()), false);
+                    new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(app, message == null ? "送りました" : message, Toast.LENGTH_LONG).show());
+                    return;
+                } else if ("text".equals(e.kind)) {
                     data = e.text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 } else {
                     try (java.io.FileInputStream in = new java.io.FileInputStream(e.file)) {

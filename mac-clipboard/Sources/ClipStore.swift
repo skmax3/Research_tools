@@ -86,7 +86,7 @@ final class ClipStore: ObservableObject {
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         dir = base.appendingPathComponent("ClipShelf", isDirectory: true)
-        for sub in ["images", "thumbs", "rich"] {
+        for sub in ["images", "thumbs", "rich", "videos", "parts"] {
             try? FileManager.default.createDirectory(at: dir.appendingPathComponent(sub, isDirectory: true),
                                                      withIntermediateDirectories: true)
         }
@@ -98,6 +98,11 @@ final class ClipStore: ObservableObject {
         let jpg = dir.appendingPathComponent("images/\(id.uuidString).jpg")
         return FileManager.default.fileExists(atPath: jpg.path) ? jpg : dir.appendingPathComponent("images/\(id.uuidString).png")
     }
+    /// ほかの端末から届いた動画の保存場所（videos/<項目の ID>/<元のファイル名>。貼り付けたときに元の名前になる）
+    var videosDir: URL { dir.appendingPathComponent("videos", isDirectory: true) }
+    /// 動画の、届いている途中のもの（parts/<動画の ID>/）
+    var partsDir: URL { dir.appendingPathComponent("parts", isDirectory: true) }
+    private func videoFolder(_ id: UUID) -> URL { videosDir.appendingPathComponent(id.uuidString, isDirectory: true) }
     func thumbURL(_ id: UUID) -> URL { dir.appendingPathComponent("thumbs/\(id.uuidString).png") }
     func rtfURL(_ id: UUID) -> URL { dir.appendingPathComponent("rich/\(id.uuidString).rtf") }
 
@@ -260,7 +265,9 @@ final class ClipStore: ObservableObject {
     func bytes(of item: ClipItem) -> Int64 {
         let jpg = dir.appendingPathComponent("images/\(item.id.uuidString).jpg")
         let png = dir.appendingPathComponent("images/\(item.id.uuidString).png")
-        return [jpg, png, thumbURL(item.id), rtfURL(item.id)].reduce(Int64(0)) { sum, url in
+        let files = [jpg, png, thumbURL(item.id), rtfURL(item.id)]
+            + ((try? FileManager.default.contentsOfDirectory(at: videoFolder(item.id), includingPropertiesForKeys: nil)) ?? [])
+        return files.reduce(Int64(0)) { sum, url in
             let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value ?? 0
             return sum + size
         }
@@ -274,7 +281,7 @@ final class ClipStore: ObservableObject {
     private func removeFiles(_ item: ClipItem) {
         sizeCache[item.id] = nil
         let jpg = dir.appendingPathComponent("images/\(item.id.uuidString).jpg")
-        for url in [imageURL(item.id), jpg, thumbURL(item.id), rtfURL(item.id)] {
+        for url in [imageURL(item.id), jpg, thumbURL(item.id), rtfURL(item.id), videoFolder(item.id)] {
             try? FileManager.default.removeItem(at: url)
         }
         ThumbCache.shared.remove(item.id)

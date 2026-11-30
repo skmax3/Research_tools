@@ -60,6 +60,7 @@ code{font-size:12px;background:var(--chip);padding:1px 5px;border-radius:5px;wor
 li.h{border-left:5px solid var(--c);flex-wrap:wrap}
 li.h .cap{font-size:11px;font-weight:700;color:#fff;background:var(--c);border-radius:99px;padding:1px 8px;margin-right:6px}
 li.h .pin{color:#ff9f0a}
+li.h video{flex-basis:100%;width:100%;max-height:220px;border-radius:10px;background:#000}
 .cur{display:flex;gap:10px;align-items:center;margin-bottom:10px}
 .cur .body{flex:1;min-width:0}
 .cur .t{white-space:pre-wrap;word-break:break-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
@@ -94,10 +95,10 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}
 
   <!-- ペアリング後 -->
   <section id="main" hidden>
-    <input type="file" id="photos" accept="image/*" multiple hidden>
+    <input type="file" id="photos" accept="image/*,video/*" multiple hidden>
     <label class="big" for="photos">
       <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-      写真・スクショを選んで送る
+      写真・動画・スクショを選んで送る
     </label>
     <div class="seg" id="sizeSeg" role="group" aria-label="写真のサイズ">
       <span>サイズ</span>
@@ -299,11 +300,37 @@ async function runPool(list,n,fn){
   let i=0;
   await Promise.all(Array.from({length:Math.min(n,list.length)},async()=>{while(i<list.length){const k=i++;await fn(list[k],k)}}));
 }
+/* ---------- 動画（約 6MB ずつに分けて、1つずつ暗号化して送る。受け取った側が、そろったらつなぐ） ---------- */
+const VIDEO_PART=6*1024*1024,MAX_VIDEO=64*1024*1024;
+const isVideoFile=f=>/^video\//.test(f.type||'')||/\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name||'');
+const randHex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
+async function sendVideoParts(size,slice,name,mime,progress){
+  if(size>MAX_VIDEO)throw new Error('動画が大きすぎます（64MB まで。短い動画にしてください）');
+  const id=randHex(8),n=Math.max(1,Math.ceil(size/VIDEO_PART));
+  for(let i=0;i<n;i++){
+    if(progress)progress(i,n);
+    const body=new Uint8Array(await slice(i*VIDEO_PART,Math.min(size,(i+1)*VIDEO_PART)));
+    await sendItem({k:'video',name,mime,id,i,n,size},body);
+  }
+}
+let videoChain=Promise.resolve();   // 動画は1本ずつ送る（同時に何本も送らない）
+function sendVideoFile(f,row){
+  const run=async()=>{
+    row.meta(fmtSize(f.size)+'・送信中…');
+    const t0=performance.now(),name=f.name||'動画.mp4',mime=f.type||'video/mp4';
+    await sendVideoParts(f.size,(a,b)=>f.slice(a,b).arrayBuffer(),name,mime,(i,n)=>row.meta(`${fmtSize(f.size)}・${i+1}/${n} を送信中…`));
+    row.meta(fmtSize(f.size)+'・'+((performance.now()-t0)/1000).toFixed(1)+'秒');row.ok();
+    addMine({kind:'video',name,mime,data:await f.arrayBuffer()});
+  };
+  const p=videoChain.then(run);videoChain=p.catch(()=>{});
+  return p.catch(e=>row.ng(e.message||'失敗'));
+}
 async function sendPhotos(files){
   const rows=[];
   for(const f of [...files].reverse())rows.unshift(addSent(f.name||'写真','待っています…'));   // 先に選んだものが上に並ぶ
   await runPool(files,3,async(f,k)=>{
     const row=rows[k];
+    if(isVideoFile(f)){await sendVideoFile(f,row);return}
     try{
       row.meta('変換中…');
       const p=await prepareImage(f);
@@ -352,12 +379,13 @@ const toPngBlob=async blob=>{const im=await decodeImage(blob),c=document.createE
   c.getContext('2d').drawImage(im,0,0);return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('png')),'image/png'))};
 
 /* ---------- 履歴（すべての端末。この iPhone の中だけに保存し、外部へは送らない） ---------- */
-const COLORS={text:'#0a84ff',link:'#af52de',image:'#ff9500'};
-const KIND_LABEL={text:'テキスト',link:'リンク',image:'画像'};
+const COLORS={text:'#0a84ff',link:'#af52de',image:'#ff9500',video:'#ff2d55'};
+const KIND_LABEL={text:'テキスト',link:'リンク',image:'画像',video:'動画'};
 const devLabel=d=>{d=(d||'').toLowerCase();return d.startsWith('iphone')?'iPhone':d.startsWith('windows')?'Windows':d.startsWith('android')?'Android':d==='mac'?'Mac':(d||'他の端末')};
-const catOf=h=>{if(h.kind==='image')return 'image';const t=(h.text||'').trim();return /^https?:\/\/\S+$/.test(t)?'link':'text'};
+const catOf=h=>{if(h.kind==='image'||h.kind==='video')return h.kind;const t=(h.text||'').trim();return /^https?:\/\/\S+$/.test(t)?'link':'text'};
 const MAX_HIST=100;
 let hist=[],fKind='all',fDev='',fQ='';
+const urls=new Map();   // 動画の再生用アドレス（作り直すと大きいので、使い回す）
 const idb=(()=>{
   let dbp=null;
   const open=()=>dbp||(dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('clipsend',1);
@@ -374,14 +402,30 @@ async function addHist(h){
   if(same){same.t=Date.now();same.dev=h.dev||same.dev;await idb.put(same)}
   else{hist.unshift(h);await idb.put(h)}
   hist.sort((a,b)=>b.t-a.t);
+  // 動画は大きいので、ピン留め以外は新しい 3 本まで
+  const oldVideos=hist.filter(x=>x.kind==='video'&&!x.pin).slice(3);
+  for(const o of oldVideos){hist.splice(hist.indexOf(o),1);urls.delete(o.id);await idb.del(o.id)}
   const old=hist.filter(x=>!x.pin).slice(MAX_HIST);
   for(const o of old){hist.splice(hist.indexOf(o),1);await idb.del(o.id)}
   renderHist();
 }
+const vparts=new Map();   // 動画の、届いている途中のもの（id → {parts, got}）
+async function addVideoPart(it,meta,body){
+  const id=String(meta.id||''),i=meta.i,n=meta.n;
+  if(!/^[0-9a-f]{16}$/.test(id)||!Number.isInteger(i)||!Number.isInteger(n)||n<1||n>16||i<0||i>=n)return;
+  let v=vparts.get(id);if(!v){v={parts:new Array(n),got:0};vparts.set(id,v)}
+  if(v.parts.length!==n||v.parts[i])return;
+  v.parts[i]=body.slice();v.got++;
+  if(v.got<n)return;
+  vparts.delete(id);
+  const name=String(meta.name||'動画.mp4').replace(/[\\/:*?"<>|]/g,'_').slice(0,120);
+  await addHist({id:'v'+id,dev:it.dev,t:it.t||Date.now(),kind:'video',name,mime:/^video\//.test(meta.mime||'')?meta.mime:'video/mp4',data:await new Blob(v.parts).arrayBuffer()});
+}
 async function addRecv(it,{meta,body}){
   const base={id:'r'+it.seq,dev:it.dev,t:it.t||Date.now()};
   if(meta.k==='text')await addHist({...base,kind:'text',text:new TextDecoder().decode(body)});
-  else await addHist({...base,kind:'image',name:meta.name||'画像',mime:meta.mime||'image/jpeg',data:body.slice().buffer});
+  else if(meta.k==='image')await addHist({...base,kind:'image',name:meta.name||'画像',mime:meta.mime||'image/jpeg',data:body.slice().buffer});
+  else if(meta.k==='video')await addVideoPart(it,meta,body);
 }
 const addMine=(h)=>addHist({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),dev:'iphone',t:Date.now(),...h});
 
@@ -402,7 +446,8 @@ async function copyHist(h){
 async function sendHist(h){
   const row=addSent(h.kind==='text'?h.text:h.name,h.kind==='text'?`テキスト・${h.text.length}文字`:fmtSize(h.data.byteLength));
   try{
-    if(h.kind==='text')await sendItem({k:'text',name:'',mime:'text/plain'},new TextEncoder().encode(h.text));
+    if(h.kind==='video')await sendVideoParts(h.data.byteLength,(a,b)=>h.data.slice(a,b),h.name,h.mime,(i,n)=>row.meta(`${fmtSize(h.data.byteLength)}・${i+1}/${n} を送信中…`));
+    else if(h.kind==='text')await sendItem({k:'text',name:'',mime:'text/plain'},new TextEncoder().encode(h.text));
     else await sendItem({k:'image',name:h.name,mime:h.mime},new Uint8Array(h.data));
     row.ok()
   }catch(e){row.ng(e.message||'失敗')}
@@ -412,11 +457,10 @@ async function saveHist(h){
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();
 }
-const urls=new Map();
 function renderHist(){
   const kinds=$('#kindChips'),devs=$('#devChips');kinds.innerHTML='';devs.innerHTML='';
   kinds.append(chip('すべて',fKind==='all','',()=>{fKind='all';renderHist()}));
-  for(const k of ['text','link','image'])kinds.append(chip(KIND_LABEL[k],fKind===k,COLORS[k],()=>{fKind=fKind===k?'all':k;renderHist()}));
+  for(const k of ['text','link','image','video'])kinds.append(chip(KIND_LABEL[k],fKind===k,COLORS[k],()=>{fKind=fKind===k?'all':k;renderHist()}));
   const names=[...new Set(hist.map(h=>devLabel(h.dev)))];
   for(const n of names)devs.append(chip(n,fDev===n,'#8e8e93',()=>{fDev=fDev===n?'':n;renderHist()}));
   const ul=$('#hist');ul.innerHTML='';
@@ -427,18 +471,23 @@ function renderHist(){
     li.innerHTML='<div class="body"><div class="m"><span class="cap"></span><span class="who"></span></div><div class="t"></div></div>';
     li.querySelector('.cap').textContent=KIND_LABEL[cat];
     const when=new Date(h.t);
-    li.querySelector('.who').textContent=(h.pin?'★ ':'')+devLabel(h.dev)+'・'+hhmm(when)+(h.kind==='image'?'・'+fmtSize(h.data.byteLength):'');
+    li.querySelector('.who').textContent=(h.pin?'★ ':'')+devLabel(h.dev)+'・'+hhmm(when)+(h.kind==='image'||h.kind==='video'?'・'+fmtSize(h.data.byteLength):'');
     const t=li.querySelector('.t');
     if(h.kind==='text')t.textContent=h.text;
+    else if(h.kind==='video'){
+      t.textContent=h.name||'動画';
+      let u=urls.get(h.id);if(!u){u=URL.createObjectURL(new Blob([h.data],{type:h.mime}));urls.set(h.id,u)}
+      const vd=document.createElement('video');vd.src=u+'#t=0.1';vd.controls=true;vd.playsInline=true;vd.preload='metadata';vd.muted=true;li.append(vd);
+    }
     else{t.textContent=h.name||'画像';const im=document.createElement('img');im.alt='';
       im.src=URL.createObjectURL(new Blob([h.data],{type:h.mime}));im.onload=()=>URL.revokeObjectURL(im.src);li.prepend(im)}
     const act=document.createElement('div');act.style.cssText='display:flex;gap:6px;flex-wrap:wrap;width:100%';
     const mk=(label,fn,cls)=>{const b=document.createElement('button');b.className='btn'+(cls?' '+cls:'');b.textContent=label;b.onclick=fn;act.append(b)};
-    mk('コピー',()=>copyHist(h));
-    if(h.kind==='image')mk('保存',()=>saveHist(h));
+    if(h.kind!=='video')mk('コピー',()=>copyHist(h));   // iPhone は動画をクリップボードに入れられない
+    if(h.kind==='image'||h.kind==='video')mk(h.kind==='video'?'保存・共有':'保存',()=>saveHist(h));
     mk('ほかの端末へ送る',()=>sendHist(h));
     mk(h.pin?'ピン解除':'ピン留め',async()=>{h.pin=!h.pin;await idb.put(h);renderHist()});
-    mk('削除',async()=>{hist.splice(hist.indexOf(h),1);await idb.del(h.id);renderHist()},'danger');
+    mk('削除',async()=>{hist.splice(hist.indexOf(h),1);urls.delete(h.id);await idb.del(h.id);renderHist()},'danger');
     li.append(act);ul.append(li);
   }
 }

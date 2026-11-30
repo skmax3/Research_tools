@@ -22,7 +22,8 @@ public static class SyncCrypto
     public sealed record Keys(string Room, byte[] Key);
 
     /// Kind は "text" か "image"。Body は、テキストなら UTF-8、画像ならファイルの中身
-    public sealed record Opened(string Kind, string Name, string Mime, byte[] Body);
+    /// 動画（Kind が "video"）は小分けにして届く。Id＝動画ごとの ID、Index＝何番目か（0 から）、Count＝全部で何個か
+    public sealed record Opened(string Kind, string Name, string Mime, byte[] Body, string Id = "", int Index = 0, int Count = 1);
 
     // ---- base64url ----
 
@@ -86,6 +87,17 @@ public static class SyncCrypto
         return Seal(keys, meta, body);
     }
 
+    /// 動画の 1 つ分（小分けにしたうちの 1 つ）を暗号化する。メタ情報に id・i（0 から）・n（全部で何個）・size（動画全体の大きさ）が入る。
+    /// id は 16 桁の 16 進数（0-9a-f）
+    public static byte[] SealVideoPart(Keys keys, string name, string mime, string id, int index, int count, long size, byte[] body)
+    {
+        var meta = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object>
+        {
+            ["k"] = "video", ["name"] = name, ["mime"] = mime, ["id"] = id, ["i"] = index, ["n"] = count, ["size"] = size,
+        });
+        return Seal(keys, meta, body);
+    }
+
     /// 方式 1（端末で暗号化したもの）を開く。壊れている・鍵が違うときは例外
     public static Opened Open(Keys keys, byte[] data)
     {
@@ -137,6 +149,8 @@ public static class SyncCrypto
         using var doc = JsonDocument.Parse(plain.AsMemory(4, n));
         string Field(string name) =>
             doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
-        return new Opened(Field("k"), Field("name"), Field("mime"), plain[(4 + n)..]);
+        int Number(string name, int fallback) =>
+            doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : fallback;
+        return new Opened(Field("k"), Field("name"), Field("mime"), plain[(4 + n)..], Field("id"), Number("i", 0), Number("n", 1));
     }
 }

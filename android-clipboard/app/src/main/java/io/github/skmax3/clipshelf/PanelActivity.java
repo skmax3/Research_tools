@@ -366,7 +366,7 @@ public final class PanelActivity extends Activity implements Inbox.Listener {
             } finally {
                 try {
                     r.release();
-                } catch (RuntimeException ignored) {
+                } catch (java.io.IOException | RuntimeException ignored) {
                     // 片付けに失敗しても、表示には影響しない
                 }
             }

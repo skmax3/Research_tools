@@ -66,6 +66,7 @@ public sealed class Agent : IDisposable
             return;
         }
         quickKey = config.Quick.Length > 0 ? SyncCrypto.FromBase64(config.Quick) : null;
+        VideoParts.RemoveStale(HistoryStore.PartsDir, TimeSpan.FromHours(24));  // 途中のまま 24 時間たった動画を片付ける
         silentNext = config.LastSeq == 0;
         var client = new RelayClient(config.Relay, keys.Room, Config.DeviceName);
         relay = client;
@@ -219,6 +220,7 @@ public sealed class Agent : IDisposable
             {
                 "text" => new ClipContent("text", "", "text/plain", opened.Body),
                 "image" => new ClipContent("image", opened.Name, opened.Mime.Length > 0 ? opened.Mime : "image/png", opened.Body),
+                "video" => AcceptVideo(opened),
                 _ => null,
             };
         }
@@ -226,6 +228,17 @@ public sealed class Agent : IDisposable
         {
             return null;
         }
+    }
+
+    /// 動画は小分けにして届く。置いていって、全部そろったらつなぐ（そろうまでは null）
+    static ClipContent? AcceptVideo(SyncCrypto.Opened o)
+    {
+        if (!VideoParts.Store(HistoryStore.PartsDir, o.Id, o.Index, o.Count, o.Body)) return null;
+        var name = VideoParts.WithExtension(VideoParts.SafeName(o.Name), o.Mime);
+        var mime = o.Mime.StartsWith("video/") ? o.Mime : "video/mp4";
+        var dest = Path.Combine(HistoryStore.VideosDir, Guid.NewGuid().ToString(), name);
+        if (!VideoParts.Assemble(HistoryStore.PartsDir, o.Id, o.Count, dest)) return null;
+        return new ClipContent("video", name, mime, Array.Empty<byte>(), dest, o.Id);
     }
 
     static string DeviceLabel(string device)
@@ -294,7 +307,8 @@ public sealed class Agent : IDisposable
         lastSentHash = hash;
         lastSentAt = DateTime.UtcNow;
         history.Add(content, Win32.ProcessName(Win32.Foreground()), remote: false);
-        if (config.AutoSend && config.Paired) Send(content, quiet: true);
+        // 動画は大きいので、自動では送らない（送るときは、パネルの「ほかの端末へ送る」か Ctrl+Alt+S）
+        if (config.AutoSend && config.Paired && content.Kind != "video") Send(content, quiet: true);
     }
 
     /// 今のクリップボードを、すぐ送る（ショートカットキー・メニュー）
@@ -303,7 +317,7 @@ public sealed class Agent : IDisposable
         var content = ClipboardIO.Read();
         if (content is null)
         {
-            Notify?.Invoke("送れません", "クリップボードにテキストか画像がありません。");
+            Notify?.Invoke("送れません", "クリップボードにテキスト・画像・動画ファイルがありません。");
             return;
         }
         lastSentHash = content.Hash;
@@ -354,6 +368,49 @@ public sealed class Agent : IDisposable
         }
     }
 
+    /// 動画を約 6MB ずつに分けて、1 つずつ暗号化して送る（別のスレッドで。終わったら知らせる）
+    void SendVideo(ClipContent content, SyncCrypto.Keys k, RelayClient client)
+    {
+        var path = content.FilePath;
+        if (path is null || !File.Exists(path))
+        {
+            Notify?.Invoke("送れません", "動画のファイルが見つかりません。");
+            return;
+        }
+        var size = new FileInfo(path).Length;
+        if (size > VideoParts.MaxBytes)
+        {
+            Notify?.Invoke("動画が大きすぎます", $"{VideoParts.MaxBytes / 1024 / 1024}MB までです。短い動画にしてください。");
+            return;
+        }
+        Notify?.Invoke("動画を送っています…", content.Name);
+        _ = Task.Run(async () =>
+        {
+            var ok = false;
+            try
+            {
+                var id = VideoParts.NewId();
+                var count = VideoParts.PartCount(size);
+                var mime = content.Mime.StartsWith("video/") ? content.Mime : "video/mp4";
+                await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                ok = true;
+                for (var i = 0; i < count && ok; i++)
+                {
+                    var part = new byte[(int)Math.Min(VideoParts.PartSize, size - (long)i * VideoParts.PartSize)];
+                    await input.ReadExactlyAsync(part);
+                    var encrypted = SyncCrypto.SealVideoPart(k, content.Name, mime, id, i, count, size, part);
+                    ok = await client.PostAsync(encrypted, CancellationToken.None);
+                }
+            }
+            catch (Exception e)
+            {
+                ok = false;
+                Log.Write("動画を送れませんでした: " + e.Message);
+            }
+            ui.Post(_ => Notify?.Invoke(ok ? "動画を送りました" : "動画を送れませんでした", ok ? content.Name : "通信できているか確かめてください。"), null);
+        });
+    }
+
     void Send(ClipContent content, bool quiet)
     {
         var k = keys;
@@ -361,6 +418,11 @@ public sealed class Agent : IDisposable
         if (k is null || client is null)
         {
             if (!quiet) Notify?.Invoke("送れません", "先にペアリングしてください。");
+            return;
+        }
+        if (content.Kind == "video")
+        {
+            SendVideo(content, k, client);
             return;
         }
         _ = Task.Run(async () =>

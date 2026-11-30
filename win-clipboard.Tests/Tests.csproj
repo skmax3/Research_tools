@@ -12,6 +12,7 @@
   <ItemGroup>
     <Compile Include="..\win-clipboard\SyncCrypto.cs" Link="SyncCrypto.cs" />
     <Compile Include="..\win-clipboard\PairCode.cs" Link="PairCode.cs" />
+    <Compile Include="..\win-clipboard\VideoParts.cs" Link="VideoParts.cs" />
   </ItemGroup>
 
 </Project>

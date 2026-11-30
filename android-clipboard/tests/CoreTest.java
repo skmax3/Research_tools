@@ -1,5 +1,6 @@
 import io.github.skmax3.clipshelf.core.MiniJson;
 import io.github.skmax3.clipshelf.core.PairCode;
+import io.github.skmax3.clipshelf.core.VideoParts;
 import io.github.skmax3.clipshelf.core.RelayClient;
 import io.github.skmax3.clipshelf.core.SyncCrypto;
 import io.github.skmax3.clipshelf.core.WebSocketClient;
@@ -101,6 +102,56 @@ public class CoreTest {
         SyncCrypto.Opened opened = SyncCrypto.open(keys, fromHex(vecSealedHex));
         check("Web 版の暗号文を復号（本体）", new String(opened.body, StandardCharsets.UTF_8), vecBody);
         check("Web 版の暗号文を復号（種類）", opened.kind, "text");
+
+        // 動画の小分け（Web 版が作った固定の値）
+        String vecVideoHex = "01000102030405060708090a0b7715f57dcb4cd950d51bc6c1c67a95f87f5854f9a9a8cdba7a522591dc725f37587e126576896ae9cbe2dd4ccf9bef28bb4fdca42a65d311235650667e22a6d32cecfbb874d98039abf131cd01a8dbf77e7bb70ddeeb45d652ff9841c1975cd812504723dc8f612f526b97006c8aaf6c9c1075615618e5ba1e";
+        SyncCrypto.Opened vp = SyncCrypto.open(keys, fromHex(vecVideoHex));
+        check("動画: 種類", vp.kind, "video");
+        check("動画: 名前", vp.name, "a.mp4");
+        check("動画: 形式", vp.mime, "video/mp4");
+        check("動画: ID", vp.partId, "0123456789abcdef");
+        check("動画: 何番目か", vp.index, 1);
+        check("動画: 全部で何個か", vp.count, 3);
+        check("動画: 本体", hex(vp.body), "010203040506070809");
+        SyncCrypto.Opened vp2 = SyncCrypto.open(keys, SyncCrypto.sealVideoPart(keys, "引用\"符.mp4", "video/mp4", "fedcba9876543210", 2, 5, 123456789L, new byte[] {9, 8, 7}));
+        check("動画: 往復（ID）", vp2.partId, "fedcba9876543210");
+        check("動画: 往復（番号と個数）", vp2.index + "/" + vp2.count, "2/5");
+        check("動画: 往復（名前）", vp2.name, "引用\"符.mp4");
+        check("動画: 往復（本体）", hex(vp2.body), "090807");
+        check("動画: 動画でないものの個数は 1", opened.count, 1);
+
+        // 動画の小分け（VideoParts）
+        check("動画: 12MB は 2 個", VideoParts.partCount(12L * 1024 * 1024), 2);
+        check("動画: 12MB + 1 は 3 個", VideoParts.partCount(12L * 1024 * 1024 + 1), 3);
+        check("動画: 64MB は 11 個（受け取れる個数に収まる）", VideoParts.partCount(VideoParts.MAX_BYTES), 11);
+        check("動画: 空は 1 個", VideoParts.partCount(0), 1);
+        check("動画: ID は 16 桁の 16 進数", VideoParts.isValidId("0123456789abcdef") + "," + VideoParts.isValidId("0123456789ABCDEF") + ","
+                + VideoParts.isValidId("../../etc/passwd") + "," + VideoParts.isValidId("0123") + "," + VideoParts.isValidId(null), "true,false,false,false,false");
+        check("動画: 作った ID は正しい形", VideoParts.isValidId(VideoParts.newId()), true);
+        check("動画: 名前から区切りを除く", VideoParts.safeName("../../a/b:c.mp4"), "_.._a_b_c.mp4");
+        check("動画: 名前の先頭のドットは除く", VideoParts.safeName("..hidden.mov"), "hidden.mov");
+        check("動画: 名前が空なら既定", VideoParts.safeName("  "), "動画.mp4");
+        check("動画: 長い名前は縮めて拡張子を残す", VideoParts.safeName("あ".repeat(300) + ".mp4").endsWith(".mp4"), true);
+        check("動画: 拡張子がなければ形式から付ける", VideoParts.withExtension("clip", "video/quicktime") + "," + VideoParts.withExtension("clip", "video/mp4")
+                + "," + VideoParts.withExtension("a.MOV", "video/mp4"), "clip.mov,clip.mp4,a.MOV");
+        java.io.File vroot = java.nio.file.Files.createTempDirectory("vp-test").toFile();
+        String vid = "0123456789abcdef";
+        check("動画: 最初の 1 つ（順不同）", VideoParts.store(vroot, vid, 2, 3, new byte[] {6}), false);
+        check("動画: 同じ番号が重なっても数えない", VideoParts.store(vroot, vid, 2, 3, new byte[] {6}), false);
+        check("動画: 個数が食い違うものは無視", VideoParts.store(vroot, vid, 1, 4, new byte[] {4, 5}), false);
+        check("動画: 範囲外の番号は無視", VideoParts.store(vroot, vid, 3, 3, new byte[] {1}), false);
+        check("動画: 不正な ID は無視", VideoParts.store(vroot, "../x", 0, 3, new byte[] {1}), false);
+        check("動画: 2 つ目", VideoParts.store(vroot, vid, 0, 3, new byte[] {1, 2, 3}), false);
+        check("動画: 全部そろったら true", VideoParts.store(vroot, vid, 1, 3, new byte[] {4, 5}), true);
+        java.io.File vdest = new java.io.File(vroot, "out/video.mp4");
+        check("動画: つなぐ", VideoParts.assemble(vroot, vid, 3, vdest), true);
+        check("動画: 番号順につながっている", hex(java.nio.file.Files.readAllBytes(vdest.toPath())), "010203040506");
+        check("動画: つないだら、置いてあった分は消える", new java.io.File(vroot, vid).exists(), false);
+        check("動画: 足りないままつなぐと失敗", VideoParts.assemble(vroot, vid, 3, new java.io.File(vroot, "x.mp4")), false);
+        VideoParts.store(vroot, "fedcba9876543210", 0, 2, new byte[] {1});
+        VideoParts.removeStale(vroot, -1);
+        check("動画: 古い途中のものは消える", new java.io.File(vroot, "fedcba9876543210").exists(), false);
+        VideoParts.deleteRecursively(vroot);
 
         byte[] a = SyncCrypto.seal(keys, "image", "a.jpg", "image/jpeg", new byte[] {1, 2, 3, (byte) 255});
         byte[] b = SyncCrypto.seal(keys, "image", "a.jpg", "image/jpeg", new byte[] {1, 2, 3, (byte) 255});

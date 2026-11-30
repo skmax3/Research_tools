@@ -20,6 +20,11 @@ enum SyncCrypto {
     struct Opened {
         let meta: [String: Any]
         let body: Data
+
+        /// 動画（k が "video"）は小分けにして届く。id＝動画ごとの ID、index＝何番目か（0 から）、count＝全部で何個か
+        var partId: String { meta["id"] as? String ?? "" }
+        var index: Int { (meta["i"] as? NSNumber)?.intValue ?? 0 }
+        var count: Int { (meta["n"] as? NSNumber)?.intValue ?? 1 }
     }
 
     enum Failure: Error {
@@ -76,6 +81,15 @@ enum SyncCrypto {
 
     static func seal(_ keys: Keys, kind: String, name: String, mime: String, body: Data) throws -> Data {
         let meta = try JSONSerialization.data(withJSONObject: ["k": kind, "name": name, "mime": mime])
+        return try seal(keys, meta: meta, body: body)
+    }
+
+    /// 動画の 1 つ分（小分けにしたうちの 1 つ）を暗号化する。メタ情報に id・i（0 から）・n（全部で何個）・size（動画全体の大きさ）が入る。
+    /// id は 16 桁の 16 進数（0-9a-f）
+    static func sealVideoPart(_ keys: Keys, name: String, mime: String, id: String, index: Int, count: Int, size: Int, body: Data) throws -> Data {
+        let meta = try JSONSerialization.data(withJSONObject: [
+            "k": "video", "name": name, "mime": mime, "id": id, "i": index, "n": count, "size": size,
+        ] as [String: Any])
         return try seal(keys, meta: meta, body: body)
     }
 

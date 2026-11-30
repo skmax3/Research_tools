@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import UniformTypeIdentifiers
 
 /// iPhone との同期。中継サーバー（clip-relay）に、端末側で暗号化したデータを置いて受け渡す。
 /// 暗号の取り決めは SyncCrypto.swift（iPhone 用 Web アプリ clip-send/ と共通）。
@@ -181,6 +182,7 @@ final class SyncManager: ObservableObject {
     func start() {
         guard keys != nil, !started else { return }
         started = true
+        VideoParts.removeStale(root: store.partsDir)  // 途中のまま 24 時間たった動画を片付ける
         registerQuickKey()
         connect()
         poll()
@@ -445,9 +447,38 @@ final class SyncManager: ObservableObject {
             item.hash = ClipStore.hash(body)
             store.add(item, image: data, imageExt: ext, thumb: ImageUtil.thumbnail(img, maxSide: 360))
             return true
+        case "video":
+            return acceptVideo(opened, label: label)
         default:
             return false
         }
+    }
+
+    /// 動画の小分けの 1 つを受け取る。全部そろったらつないで、履歴に入れる（そろうまでは false）
+    private func acceptVideo(_ opened: SyncCrypto.Opened, label: (name: String, id: String)) -> Bool {
+        guard VideoParts.store(root: store.partsDir, id: opened.partId, index: opened.index, count: opened.count, data: opened.body) else {
+            return false
+        }
+        var item = ClipItem(kind: .files)
+        var name = VideoParts.safeName(opened.meta["name"] as? String ?? "")
+        // 拡張子がない（動画と分からない）名前には、形式から拡張子を付ける（Finder・チャットで動画として扱われるように）
+        if UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: .movie) != true {
+            name += (opened.meta["mime"] as? String) == "video/quicktime" ? ".mov" : ".mp4"
+        }
+        let dest = store.videosDir.appendingPathComponent(item.id.uuidString, isDirectory: true).appendingPathComponent(name)
+        guard VideoParts.assemble(root: store.partsDir, id: opened.partId, count: opened.count, to: dest) else { return false }
+        item.paths = [dest.path]
+        item.text = name
+        item.app = label.name
+        item.appID = label.id
+        item.hash = "video:" + opened.partId
+        store.add(item)
+        let id = item.id
+        Task { @MainActor [weak self] in
+            let info = await VideoInfo.load(dest)
+            self?.store.updateMedia(id, thumb: info.thumb, width: info.width, height: info.height, duration: info.duration)
+        }
+        return true
     }
 
     private func received(_ count: Int) {
@@ -464,6 +495,8 @@ final class SyncManager: ObservableObject {
         let name: String
         let mime: String
         let body: Data
+        /// 動画のとき、送るファイル（本体は小分けにして読むので、body は空）
+        var file: URL?
     }
 
     private struct SendError: Error {
@@ -501,6 +534,13 @@ final class SyncManager: ObservableObject {
                 switch prepared {
                 case .failure(let e):
                     fail(e.message)
+                case .success(let p) where p.kind == "video":
+                    guard let file = p.file else { fail("動画を読み込めません"); return }
+                    self.sendVideo(file, name: p.name, mime: p.mime) { error in
+                        if let error { fail(error) } else {
+                            self.sendNext(items, index: index + 1, sent: sent + 1, firstError: firstError, quiet: quiet)
+                        }
+                    }
                 case .success(let p):
                     guard let keys = self.keys,
                           let sealed = try? SyncCrypto.seal(keys, kind: p.kind, name: p.name, mime: p.mime, body: p.body) else {
@@ -520,6 +560,39 @@ final class SyncManager: ObservableObject {
         }
     }
 
+    /// 動画を約 6MB ずつに分けて、1 つずつ暗号化して送る。終わったら done（失敗したときは、表示するメッセージ）
+    private func sendVideo(_ file: URL, name: String, mime: String, done: @escaping (String?) -> Void) {
+        guard let keys else { done("先にペアリングしてください"); return }
+        let size = ((try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.intValue) ?? 0
+        let count = VideoParts.partCount(size: size)
+        let id = (0..<8).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+        func post(_ i: Int) {
+            guard i < count else { done(nil); return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                var sealed: Data?
+                if let handle = try? FileHandle(forReadingFrom: file) {
+                    defer { try? handle.close() }
+                    try? handle.seek(toOffset: UInt64(i * VideoParts.partSize))
+                    if let part = try? handle.read(upToCount: VideoParts.partSize) {
+                        sealed = try? SyncCrypto.sealVideoPart(keys, name: name, mime: mime, id: id, index: i, count: count, size: size, body: part)
+                    }
+                }
+                DispatchQueue.main.async {
+                    guard let sealed else { done("動画を読み込めません"); return }
+                    self.request("/r/\(keys.room)/items", method: "POST", body: sealed) { result in
+                        if case .success(let r) = result, r.status == 201 {
+                            self.connected = true
+                            post(i + 1)
+                        } else {
+                            done("通信できませんでした")
+                        }
+                    }
+                }
+            }
+        }
+        post(0)
+    }
+
     private func prepare(_ item: ClipItem) -> Result<Payload, SendError> {
         switch item.kind {
         case .text:
@@ -529,8 +602,18 @@ final class SyncManager: ObservableObject {
         case .image:
             return imagePayload(at: store.imageURL(item.id), name: item.text.isEmpty ? "画像" : item.text)
         case .files:
+            if item.paths.count == 1, item.category == .video {
+                let url = URL(fileURLWithPath: item.paths[0])
+                let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue
+                guard let size else { return .failure(SendError(message: "動画を読み込めません")) }
+                guard size <= VideoParts.maxBytes else {
+                    return .failure(SendError(message: "動画が大きすぎます（\(VideoParts.maxBytes / 1024 / 1024)MB まで）"))
+                }
+                let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "video/mp4"
+                return .success(Payload(kind: "video", name: url.lastPathComponent, mime: mime, body: Data(), file: url))
+            }
             guard item.paths.count == 1, item.category == .image else {
-                return .failure(SendError(message: "テキストと画像以外は送れません"))
+                return .failure(SendError(message: "テキスト・画像・動画（1 本）以外は送れません"))
             }
             let url = URL(fileURLWithPath: item.paths[0])
             return imagePayload(at: url, name: url.lastPathComponent)

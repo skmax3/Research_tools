@@ -9,7 +9,7 @@ namespace ClipShelfWin;
 public sealed class HistoryItem
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    /// "text" か "image"
+    /// "text"・"image"・"video"
     public string Kind { get; set; } = "text";
     /// テキストなら本文、画像ならファイル名
     public string Text { get; set; } = "";
@@ -24,16 +24,18 @@ public sealed class HistoryItem
     public string Hash { get; set; } = "";
     public DateTime Time { get; set; } = DateTime.Now;
     public bool Pinned { get; set; }
-    /// 保存している画像ファイルの大きさ
+    /// 保存している画像ファイルの大きさ（動画は、この履歴が持っている分だけ）
     public long Bytes { get; set; }
+    /// 動画のファイルの場所
+    public string FilePath { get; set; } = "";
 
-    /// 色分けの種類: "text"（青）・"link"（紫）・"image"（橙）
+    /// 色分けの種類: "text"（青）・"link"（紫）・"image"（橙）・"video"（ピンク）
     [JsonIgnore]
     public string Category
     {
         get
         {
-            if (Kind == "image") return "image";
+            if (Kind == "image" || Kind == "video") return Kind;
             var t = Text.Trim();
             if (t.Length > 0 && !t.Contains('\n') && !t.Contains(' ') && Uri.TryCreate(t, UriKind.Absolute, out var u)
                 && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps))
@@ -54,6 +56,13 @@ public sealed class HistoryStore
     readonly List<HistoryItem> items = new();  // 新しい順
     readonly Dictionary<Guid, Bitmap> thumbs = new();
     readonly Queue<Guid> thumbOrder = new();
+
+    /// ほかの端末から届いた動画の保存場所（videos\<ID>\<元のファイル名>。貼り付けたときに元の名前になる）
+    public static string VideosDir => Path.Combine(Config.Dir, "videos");
+    /// 動画の、届いている途中のもの
+    public static string PartsDir => Path.Combine(Config.Dir, "video-parts");
+
+    static bool IsOwnedVideo(string path) => path.StartsWith(VideosDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     string IndexPath => Path.Combine(dir, "index.json");
     string ImagesDir => Path.Combine(dir, "images");
@@ -80,7 +89,7 @@ public sealed class HistoryStore
             var loaded = JsonSerializer.Deserialize<List<HistoryItem>>(File.ReadAllText(IndexPath));
             if (loaded is null) return;
             items.Clear();
-            items.AddRange(loaded.Where(i => i.Kind == "text" || File.Exists(ImagePath(i))));
+            items.AddRange(loaded.Where(i => i.Kind == "text" || (i.Kind == "video" ? File.Exists(i.FilePath) : File.Exists(ImagePath(i)))));
         }
         catch (Exception e)
         {
@@ -120,12 +129,19 @@ public sealed class HistoryStore
         var item = new HistoryItem
         {
             Kind = content.Kind,
+            FilePath = content.FilePath ?? "",
             Text = content.Kind == "text" ? Encoding.UTF8.GetString(content.Body) : content.Name,
             Mime = content.Mime,
             Source = source,
             Remote = remote,
             Hash = hash,
         };
+        if (content.Kind == "video")
+        {
+            // 届いた動画（このアプリの保存場所にあるもの）だけ、容量に数える。エクスプローラーでコピーした動画は、元の場所を指すだけ
+            try { if (content.FilePath is not null && IsOwnedVideo(content.FilePath)) item.Bytes = new FileInfo(content.FilePath).Length; }
+            catch (IOException) { /* 大きさが分からなくても、履歴には入る */ }
+        }
         if (content.Kind == "image")
         {
             try
@@ -158,6 +174,10 @@ public sealed class HistoryStore
     public ClipContent? ToContent(HistoryItem item)
     {
         if (item.Kind == "text") return new ClipContent("text", "", "text/plain", Encoding.UTF8.GetBytes(item.Text));
+        if (item.Kind == "video")
+            return File.Exists(item.FilePath)
+                ? new ClipContent("video", item.Text, item.Mime.Length > 0 ? item.Mime : "video/mp4", Array.Empty<byte>(), item.FilePath)
+                : null;
         try
         {
             return new ClipContent("image", item.Text, item.Mime.Length > 0 ? item.Mime : "image/png", File.ReadAllBytes(ImagePath(item)));
@@ -229,8 +249,18 @@ public sealed class HistoryStore
     {
         items.Remove(item);
         if (thumbs.Remove(item.Id, out var bmp)) bmp.Dispose();
-        if (item.Kind != "image") return;
-        try { File.Delete(ImagePath(item)); }
+        try
+        {
+            if (item.Kind == "video")
+            {
+                // このアプリが受け取った動画だけ消す（エクスプローラーでコピーした、元のファイルは消さない）
+                if (IsOwnedVideo(item.FilePath)) Directory.Delete(Path.GetDirectoryName(item.FilePath)!, true);
+            }
+            else if (item.Kind == "image")
+            {
+                File.Delete(ImagePath(item));
+            }
+        }
         catch (Exception) { /* 消せなくても、一覧からは消える */ }
     }
 

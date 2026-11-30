@@ -10,9 +10,14 @@ import android.media.ExifInterface;
 import android.content.Context;
 import io.github.skmax3.clipshelf.core.RelayClient;
 import io.github.skmax3.clipshelf.core.SyncCrypto;
+import io.github.skmax3.clipshelf.core.VideoParts;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.security.GeneralSecurityException;
 
 /** ほかの端末へ送る（暗号化して、中継サーバーに置く）。画面のスレッド以外で呼ぶこと */
@@ -35,6 +40,7 @@ final class Sender {
     static String sendBlocking(Context context, Clips.Content content, boolean record) {
         Prefs prefs = new Prefs(context);
         if (!prefs.paired()) return "先にペアリングしてください";
+        if ("video".equals(content.kind)) return sendVideo(context, prefs, content, record);
         try {
             SyncCrypto.Keys keys = SyncCrypto.derive(prefs.secret());
             RelayClient relay = new RelayClient(prefs.relay(), keys.room, Prefs.deviceName());
@@ -58,6 +64,73 @@ final class Sender {
             return "通信できませんでした";
         } catch (GeneralSecurityException e) {
             return "暗号化できませんでした";
+        }
+    }
+
+    /**
+     * 動画を約 6MB ずつに分けて、1 つずつ暗号化して送る。
+     * 大きさが分からない（uri から）ときのために、いったんファイルに写して、大きさを確かめてから送る
+     */
+    private static String sendVideo(Context context, Prefs prefs, Clips.Content c, boolean record) {
+        File src = c.file;
+        boolean copied = false;
+        try {
+            if (src == null) {
+                src = new File(Inbox.imageDir(context), "tmp-" + System.nanoTime());
+                copied = true;
+                try (InputStream in = context.getContentResolver().openInputStream(c.uri); FileOutputStream out = new FileOutputStream(src)) {
+                    if (in == null) return "動画を読み込めませんでした";
+                    byte[] buffer = new byte[256 * 1024];
+                    long total = 0;
+                    int n;
+                    while ((n = in.read(buffer)) > 0) {
+                        out.write(buffer, 0, n);
+                        total += n;
+                        if (total > VideoParts.MAX_BYTES) break;  // 上限を超えたら、それ以上は写さない
+                    }
+                } catch (IOException | RuntimeException e) {
+                    return "動画を読み込めませんでした";
+                }
+            }
+            long size = src.length();
+            if (size > VideoParts.MAX_BYTES) return "動画が大きすぎます（" + (VideoParts.MAX_BYTES / 1024 / 1024) + "MB まで。短い動画にしてください）";
+            if (size == 0) return "動画を読み込めませんでした";
+
+            String name = VideoParts.withExtension(VideoParts.safeName(c.name), c.mime);
+            String mime = c.mime != null && c.mime.startsWith("video/") ? c.mime : "video/mp4";
+            SyncCrypto.Keys keys = SyncCrypto.derive(prefs.secret());
+            RelayClient relay = new RelayClient(prefs.relay(), keys.room, Prefs.deviceName());
+            String id = VideoParts.newId();
+            int count = VideoParts.partCount(size);
+            try (InputStream in = new FileInputStream(src)) {
+                for (int i = 0; i < count; i++) {
+                    byte[] part = new byte[(int) Math.min(VideoParts.PART_SIZE, size - (long) i * VideoParts.PART_SIZE)];
+                    int read = 0;
+                    while (read < part.length) {
+                        int n = in.read(part, read, part.length - read);
+                        if (n < 0) return "動画を読み込めませんでした";
+                        read += n;
+                    }
+                    if (!relay.post(SyncCrypto.sealVideoPart(keys, name, mime, id, i, count, size, part))) return "送れませんでした";
+                }
+            }
+            if (record && copied) {
+                // 送れた動画を、履歴にも残す（コピーしたファイルを、そのまま履歴の保存場所に移す）
+                long entryId = Inbox.newId();
+                File dest = Inbox.videoFile(context, entryId, mime);
+                if (src.renameTo(dest)) {
+                    copied = false;
+                    Inbox.addLocalVideo(context, entryId, name, mime, dest);
+                }
+            }
+            return null;
+        } catch (IOException e) {
+            return "通信できませんでした";
+        } catch (GeneralSecurityException e) {
+            return "暗号化できませんでした";
+        } finally {
+            if (copied && src != null) //noinspection ResultOfMethodCallIgnored
+                src.delete();
         }
     }
 

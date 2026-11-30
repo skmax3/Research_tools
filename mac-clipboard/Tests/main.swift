@@ -59,6 +59,21 @@ do {
     let sealed = try SyncCrypto.seal(keys, meta: Data(vecMeta.utf8), body: Data(vecBody.utf8), nonce: nonce)
     check("sync: 暗号文が Web 版と一致", hex(sealed), vecSealedHex)
 
+    // 動画の小分け（Web 版が作った固定の値）
+    let vecVideoHex = "01000102030405060708090a0b7715f57dcb4cd950d51bc6c1c67a95f87f5854f9a9a8cdba7a522591dc725f37587e126576896ae9cbe2dd4ccf9bef28bb4fdca42a65d311235650667e22a6d32cecfbb874d98039abf131cd01a8dbf77e7bb70ddeeb45d652ff9841c1975cd812504723dc8f612f526b97006c8aaf6c9c1075615618e5ba1e"
+    let vp = try SyncCrypto.open(keys, fromHex(vecVideoHex))
+    check("動画: 種類", vp.meta["k"] as? String ?? "", "video")
+    check("動画: 名前", vp.meta["name"] as? String ?? "", "a.mp4")
+    check("動画: ID", vp.partId, "0123456789abcdef")
+    check("動画: 何番目か", String(vp.index), "1")
+    check("動画: 全部で何個か", String(vp.count), "3")
+    check("動画: 本体", hex(vp.body), "010203040506070809")
+    let vp2 = try SyncCrypto.open(keys, try SyncCrypto.sealVideoPart(keys, name: "引用\"符.mp4", mime: "video/mp4", id: "fedcba9876543210", index: 2, count: 5, size: 123456789, body: Data([9, 8, 7])))
+    check("動画: 往復（ID）", vp2.partId, "fedcba9876543210")
+    check("動画: 往復（番号と個数）", "\(vp2.index)/\(vp2.count)", "2/5")
+    check("動画: 往復（名前）", vp2.meta["name"] as? String ?? "", "引用\"符.mp4")
+    check("動画: 往復（本体）", hex(vp2.body), "090807")
+
     let opened = try SyncCrypto.open(keys, fromHex(vecSealedHex))
     check("sync: Web 版の暗号文を復号（本体）", String(data: opened.body, encoding: .utf8) ?? "", vecBody)
     check("sync: Web 版の暗号文を復号（種類）", opened.meta["k"] as? String ?? "", "text")
@@ -200,6 +215,40 @@ check("軽くする: 透明な部分がある画像は変えない", String(Imag
 check("軽くする: 小さくならない単色の図は変えない", String(ImageRecompressor.jpegIfWorthwhile(testPNG(width: 64, height: 64, flat: true)) == nil), "true")
 check("軽くする: PNG ではないデータは変えない", String(ImageRecompressor.jpegIfWorthwhile(Data([0xFF, 0xD8, 0xFF, 0xE0, 0, 0])) == nil), "true")
 check("軽くする: 壊れた PNG は変えない", String(ImageRecompressor.jpegIfWorthwhile(Data([0x89, 0x50, 0x4E, 0x47, 1, 2, 3])) == nil), "true")
+
+// 動画の小分け（VideoParts.swift）
+check("動画: 12MB は 2 個", String(VideoParts.partCount(size: 12 * 1024 * 1024)), "2")
+check("動画: 12MB + 1 は 3 個", String(VideoParts.partCount(size: 12 * 1024 * 1024 + 1)), "3")
+check("動画: 64MB は 11 個（受け取れる個数に収まる）", String(VideoParts.partCount(size: VideoParts.maxBytes)), "11")
+check("動画: 空は 1 個", String(VideoParts.partCount(size: 0)), "1")
+check("動画: ID は 16 桁の 16 進数", [VideoParts.isValidId("0123456789abcdef"), VideoParts.isValidId("0123456789ABCDEF"),
+      VideoParts.isValidId("../../etc/passwd"), VideoParts.isValidId("0123"), VideoParts.isValidId("")].map(String.init).joined(separator: ","),
+      "true,false,false,false,false")
+check("動画: 名前から区切りを除く", VideoParts.safeName("../../a/b:c.mp4"), "_.._a_b_c.mp4")
+check("動画: 名前の先頭のドットは除く", VideoParts.safeName("..hidden.mov"), "hidden.mov")
+check("動画: 名前が空なら既定", VideoParts.safeName("  "), "動画.mp4")
+check("動画: 長い名前は縮めて拡張子を残す", VideoParts.safeName(String(repeating: "あ", count: 300) + ".mp4").hasSuffix(".mp4") ? "ok" : "ng", "ok")
+do {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("vp-test-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let id = "0123456789abcdef"
+    let p0 = Data([1, 2, 3]), p1 = Data([4, 5]), p2 = Data([6])
+    check("動画: 最初の 1 つ（順不同）", String(VideoParts.store(root: root, id: id, index: 2, count: 3, data: p2)), "false")
+    check("動画: 同じ番号が重なっても数えない", String(VideoParts.store(root: root, id: id, index: 2, count: 3, data: p2)), "false")
+    check("動画: 個数が食い違うものは無視", String(VideoParts.store(root: root, id: id, index: 1, count: 4, data: p1)), "false")
+    check("動画: 範囲外の番号は無視", String(VideoParts.store(root: root, id: id, index: 3, count: 3, data: p1)), "false")
+    check("動画: 不正な ID は無視", String(VideoParts.store(root: root, id: "../x", index: 0, count: 3, data: p0)), "false")
+    check("動画: 2 つ目", String(VideoParts.store(root: root, id: id, index: 0, count: 3, data: p0)), "false")
+    check("動画: 全部そろったら true", String(VideoParts.store(root: root, id: id, index: 1, count: 3, data: p1)), "true")
+    let dest = root.appendingPathComponent("out/動画.mp4")
+    check("動画: つなぐ", String(VideoParts.assemble(root: root, id: id, count: 3, to: dest)), "true")
+    check("動画: 番号順につながっている", hex((try? Data(contentsOf: dest)) ?? Data()), "010203040506")
+    check("動画: つないだら、置いてあった分は消える", String(FileManager.default.fileExists(atPath: root.appendingPathComponent(id).path)), "false")
+    check("動画: 足りないままつなぐと失敗", String(VideoParts.assemble(root: root, id: id, count: 3, to: root.appendingPathComponent("x.mp4"))), "false")
+    _ = VideoParts.store(root: root, id: "fedcba9876543210", index: 0, count: 2, data: p0)
+    VideoParts.removeStale(root: root, olderThan: -1)
+    check("動画: 古い途中のものは消える", String(FileManager.default.fileExists(atPath: root.appendingPathComponent("fedcba9876543210").path)), "false")
+}
 
 // URL スキーム（DeepLink.swift）
 func link(_ s: String) -> String {

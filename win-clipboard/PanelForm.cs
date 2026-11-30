@@ -105,7 +105,7 @@ public sealed class PanelForm : Form
 
     void CycleKind()
     {
-        var order = new[] { "all", "text", "link", "image" };
+        var order = new[] { "all", "text", "link", "image", "video" };
         kindFilter = order[(Array.IndexOf(order, kindFilter) + 1) % order.Length];
         strip.ResetPosition();
         ApplyFilter();
@@ -117,8 +117,8 @@ public sealed class PanelForm : Form
         var list = history.Items.AsEnumerable();
         if (kindFilter != "all") list = list.Where(i => i.Category == kindFilter);
         if (sourceFilter is not null) list = list.Where(i => i.Source == sourceFilter);
-        if (q.Length > 0) list = list.Where(i => i.Kind == "text" ? i.Text.Contains(q, StringComparison.CurrentCultureIgnoreCase)
-                                                                    : i.Source.Contains(q, StringComparison.CurrentCultureIgnoreCase));
+        if (q.Length > 0) list = list.Where(i => i.Kind == "image" ? i.Source.Contains(q, StringComparison.CurrentCultureIgnoreCase)
+                                                                    : i.Text.Contains(q, StringComparison.CurrentCultureIgnoreCase));
         // ピン留めを先頭に
         var ordered = list.OrderByDescending(i => i.Pinned).ToList();
         strip.SetItems(ordered);
@@ -129,6 +129,7 @@ public sealed class PanelForm : Form
             new("テキスト", Theme.CategoryColor("text"), kindFilter == "text", "kind:text"),
             new("リンク", Theme.CategoryColor("link"), kindFilter == "link", "kind:link"),
             new("画像", Theme.CategoryColor("image"), kindFilter == "image", "kind:image"),
+            new("動画", Theme.CategoryColor("video"), kindFilter == "video", "kind:video"),
         };
         var sources = history.Items.Where(i => i.Source.Length > 0).GroupBy(i => i.Source)
             .OrderByDescending(g => g.Count()).Take(6).Select(g => g.Key);

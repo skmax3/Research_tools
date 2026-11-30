@@ -38,6 +38,7 @@ public static class Theme
     {
         "link" => Color.FromArgb(175, 82, 222),
         "image" => Color.FromArgb(255, 149, 0),
+        "video" => Color.FromArgb(255, 45, 85),
         _ => Color.FromArgb(10, 132, 255),
     };
 
@@ -45,6 +46,7 @@ public static class Theme
     {
         "link" => "リンク",
         "image" => "画像",
+        "video" => "動画",
         _ => "テキスト",
     };
 
@@ -339,6 +341,12 @@ public sealed class CardStrip : Control
             TextRenderer.DrawText(g, text, Theme.Body, content, category == "link" ? Color.FromArgb(175, 82, 222) : Theme.Text,
                 TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.Left | TextFormatFlags.Top);
         }
+        else if (item.Kind == "video")
+        {
+            // 動画は、ファイル名を見せる（コマの画像は、外部のライブラリなしでは取れない）
+            TextRenderer.DrawText(g, "▶  " + item.Text, Theme.Body, content, Theme.Text,
+                TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.Left | TextFormatFlags.Top);
+        }
         else
         {
             var thumb = history.Thumbnail(item);
@@ -363,6 +371,11 @@ public sealed class CardStrip : Control
         else
         {
             if (item.Width > 0) meta.Add($"{item.Width}×{item.Height}");
+            if (item.Kind == "video" && item.Bytes == 0)
+            {
+                try { if (File.Exists(item.FilePath)) meta.Add(SizeText(new FileInfo(item.FilePath).Length)); }
+                catch (IOException) { /* 大きさが出せなくてもよい */ }
+            }
             if (item.Bytes > 0) meta.Add(SizeText(item.Bytes));
         }
         meta.Add(Ago(item.Time));

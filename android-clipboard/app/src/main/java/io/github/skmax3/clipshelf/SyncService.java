@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.util.Log;
 import io.github.skmax3.clipshelf.core.RelayClient;
 import io.github.skmax3.clipshelf.core.SyncCrypto;
+import io.github.skmax3.clipshelf.core.VideoParts;
 import io.github.skmax3.clipshelf.core.WebSocketClient;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -102,6 +103,7 @@ public final class SyncService extends Service {
         relay = new RelayClient(prefs.relay(), keys.room, Prefs.deviceName());
         stopped = false;
         running = true;
+        VideoParts.removeStale(Inbox.partsDir(this), 24L * 3600 * 1000);  // 途中のまま 24 時間たった動画を片付ける
         pollExecutor = Executors.newSingleThreadExecutor();
         scheduler = Executors.newSingleThreadScheduledExecutor();
         scheduler.scheduleWithFixedDelay(this::requestPoll, 30, 60, TimeUnit.SECONDS);  // 取りこぼし防止
@@ -251,6 +253,16 @@ public final class SyncService extends Service {
             long id = Inbox.newId();
             if ("text".equals(opened.kind)) {
                 return new Inbox.Entry(id, from, "text", "", new String(opened.body, java.nio.charset.StandardCharsets.UTF_8), null, "text/plain");
+            }
+            if ("video".equals(opened.kind)) {
+                // 動画は小分けにして届く。全部そろったらつなぐ（そろうまでは null）
+                File parts = Inbox.partsDir(this);
+                if (!VideoParts.store(parts, opened.partId, opened.index, opened.count, opened.body)) return null;
+                String name = VideoParts.withExtension(VideoParts.safeName(opened.name), opened.mime);
+                String mime = opened.mime.startsWith("video/") ? opened.mime : "video/mp4";
+                File file = Inbox.videoFile(this, id, mime);
+                if (!VideoParts.assemble(parts, opened.partId, opened.count, file)) return null;
+                return new Inbox.Entry(id, from, "video", name, "", file, mime);
             }
             if ("image".equals(opened.kind)) {
                 String mime = opened.mime.isEmpty() ? "image/jpeg" : opened.mime;

@@ -8,15 +8,33 @@ using System.Text;
 namespace ClipShelfWin;
 
 /// クリップボードの中身のうち、送れるもの（テキストか画像）
-public sealed record ClipContent(string Kind, string Name, string Mime, byte[] Body)
+public sealed record ClipContent(string Kind, string Name, string Mime, byte[] Body, string? FilePath = null, string? VideoId = null)
 {
-    /// 同じ内容かどうかの判定用
-    public string Hash => Convert.ToHexString(SHA256.HashData(Body));
+    /// 同じ内容かどうかの判定用。動画は大きいので、中身ではなく、届いた動画の ID・ファイルの場所と大きさで見分ける
+    public string Hash
+    {
+        get
+        {
+            if (VideoId is not null) return "video:" + VideoId;
+            if (Kind == "video" && FilePath is not null)
+            {
+                try
+                {
+                    var info = new FileInfo(FilePath);
+                    return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{FilePath}|{info.Length}|{info.LastWriteTimeUtc.Ticks}")));
+                }
+                catch (IOException) { /* 読めないときは、場所だけで見分ける */ }
+                return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(FilePath)));
+            }
+            return Convert.ToHexString(SHA256.HashData(Body));
+        }
+    }
 
     public string Summary
     {
         get
         {
+            if (Kind == "video") return $"動画（{(Name.Length > 0 ? Name : "名前なし")}）";
             if (Kind != "text") return $"画像（{(Name.Length > 0 ? Name : "名前なし")}）";
             var text = Encoding.UTF8.GetString(Body).Replace("\r", " ").Replace("\n", " ").Trim();
             return text.Length > 40 ? text[..40] + "…" : text;
@@ -59,6 +77,9 @@ public static class ClipboardIO
                     using var image = Image.FromFile(path);
                     return FromImage(image, Path.GetFileNameWithoutExtension(path));
                 }
+                // エクスプローラーでコピーした動画ファイル（1つだけ）。大きいので中身は読まず、場所だけ持つ
+                if (files.Count == 1 && files[0] is string video && VideoParts.MimeOf(video) is { } mime && File.Exists(video))
+                    return new ClipContent("video", Path.GetFileName(video), mime, Array.Empty<byte>(), video);
             }
         }
         catch (ExternalException)
@@ -118,6 +139,13 @@ public static class ClipboardIO
         if (item.Kind == "text")
         {
             Clipboard.SetDataObject(Encoding.UTF8.GetString(item.Body), true, 5, 100);
+            return;
+        }
+        if (item.Kind == "video")
+        {
+            // 動画は「ファイルをコピーした状態」にする（エクスプローラー・チャットなどに、そのまま貼れる）
+            if (item.FilePath is null || !File.Exists(item.FilePath)) throw new FileNotFoundException("動画のファイルがありません");
+            Clipboard.SetFileDropList(new System.Collections.Specialized.StringCollection { item.FilePath });
             return;
         }
         try

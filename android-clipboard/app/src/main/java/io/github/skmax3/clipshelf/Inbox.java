@@ -49,7 +49,7 @@ final class Inbox {
 
         /** 色分けの種類: "text"（青）・"link"（紫）・"image"（橙） */
         String category() {
-            if ("image".equals(kind)) return "image";
+            if ("image".equals(kind) || "video".equals(kind)) return kind;
             String t = text.trim();
             if (!t.isEmpty() && !t.contains("\n") && !t.contains(" ") && (t.startsWith("http://") || t.startsWith("https://"))) return "link";
             return "text";
@@ -60,7 +60,7 @@ final class Inbox {
                 String t = text.replace('\n', ' ').trim();
                 return t.length() > 60 ? t.substring(0, 60) + "…" : t;
             }
-            return "画像（" + (name.isEmpty() ? "名前なし" : name) + "）";
+            return ("video".equals(kind) ? "動画（" : "画像（") + (name.isEmpty() ? "名前なし" : name) + "）";
         }
     }
 
@@ -92,7 +92,8 @@ final class Inbox {
             for (int i = 0; i < array.length(); i++) {
                 JSONObject o = array.getJSONObject(i);
                 File file = o.has("file") ? new File(imageDir(context), o.getString("file")) : null;
-                if ("image".equals(o.getString("kind")) && (file == null || !file.isFile())) continue;
+                String savedKind = o.getString("kind");
+                if (("image".equals(savedKind) || "video".equals(savedKind)) && (file == null || !file.isFile())) continue;
                 Entry e = new Entry(o.getLong("id"), o.getString("device"), o.getString("kind"), o.optString("name", ""),
                         o.optString("text", ""), file, o.optString("mime", ""));
                 e.time = o.optLong("time", System.currentTimeMillis());
@@ -137,7 +138,7 @@ final class Inbox {
         for (Entry e : ENTRIES) {
             if (!e.kind.equals(entry.kind)) continue;
             if ("text".equals(e.kind) && e.text.equals(entry.text)) return e;
-            if ("image".equals(e.kind) && e.name.equals(entry.name) && e.bytes() == entry.bytes() && e.bytes() > 0) return e;
+            if (("image".equals(e.kind) || "video".equals(e.kind)) && e.name.equals(entry.name) && e.bytes() == entry.bytes() && e.bytes() > 0) return e;
         }
         return null;
     }
@@ -175,6 +176,35 @@ final class Inbox {
             add(new Entry(id, "Android", "image", name == null ? "" : name, "", file, m));
         }
         notifyChanged();
+    }
+
+    /** 動画の履歴の保存先（ImageProvider が、ほかのアプリに渡す）。ID ごとに別のファイル */
+    static File videoFile(Context context, long id, String mime) {
+        String ext = "video/quicktime".equals(mime) ? ".mov" : ".mp4";
+        return new File(imageDir(context), "video-" + id + "-" + System.currentTimeMillis() + ext);
+    }
+
+    /** 動画の、届いている途中のもの（小分けの置き場） */
+    static File partsDir(Context context) {
+        File dir = new File(context.getApplicationContext().getFilesDir(), "video-parts");
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        return dir;
+    }
+
+    /** この動画を、この端末で送った・コピーしたものとして、履歴に入れる（file は videoFile で作った場所に置いたもの） */
+    static synchronized void addLocalVideo(Context context, long id, String name, String mime, File file) {
+        init(context);
+        add(new Entry(id, "Android", "video", name, "", file, mime));
+        notifyChanged();
+    }
+
+    /** ほかのアプリに渡すとき（ImageProvider）の表示名。履歴にある名前を使う */
+    static synchronized String displayNameFor(File file) {
+        for (Entry e : ENTRIES) {
+            if (e.file != null && e.file.equals(file) && !e.name.isEmpty()) return e.name;
+        }
+        return file.getName();
     }
 
     private static void trim() {

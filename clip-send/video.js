@@ -350,10 +350,11 @@
     try { const s = await root.VideoDecoder.isConfigSupported(decCfg); if (!s.supported) return skip('この端末では、この動画の形式（' + v.format + '）を読めません'); } catch (e) { return skip('この端末では、この動画の形式を読めません'); }
 
     // ---- 作り直す ----
-    let failure = null;
+    let failure = null, lastTick = Date.now();   // lastTick: 最後に、コマが進んだ時刻（止まったかどうかの判定用）
     const outChunks = []; let outDescription = null;
     const encoder = new root.VideoEncoder({
       output: (chunk, meta) => {
+        lastTick = Date.now();
         const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
         outChunks.push({ data, pts: chunk.timestamp, dur: chunk.duration || 0, sync: chunk.type === 'key' });
         const d = meta && meta.decoderConfig && meta.decoderConfig.description;
@@ -364,6 +365,7 @@
     let frameNo = 0; const total = v.samples.length, keyEvery = Math.max(1, Math.round(fps * 2));
     const decoder = new root.VideoDecoder({
       output: (frame) => {
+        lastTick = Date.now();
         try { encoder.encode(frame, { keyFrame: frameNo % keyEvery === 0 }); } catch (e) { failure = failure || e; }
         frame.close(); frameNo++;
         if (opts.onProgress) opts.onProgress(Math.min(0.98, frameNo / total));
@@ -371,7 +373,14 @@
       error: (e) => { failure = failure || e; },
     });
     const wait = () => new Promise((r) => setTimeout(r, 4));
-    try {
+    // 20 秒たっても 1 コマも進まなければ、止まったとみなして、諦める（呼び出し側が、元のまま送る）
+    let guard = null;
+    const stalled = new Promise((_, reject) => {
+      guard = setInterval(() => {
+        if (Date.now() - lastTick > (opts.stallMs || 20000)) { failure = failure || new Error('変換が止まりました'); reject(failure); }
+      }, 1000);
+    });
+    const work = async () => {
       encoder.configure(chosen.cfg); decoder.configure(decCfg);
       const ts = v.timescale;
       let i = 0;
@@ -381,14 +390,16 @@
         const bufs = await readSamples(src, v.samples, i, j);
         for (let k = i; k < j && !failure; k++) {
           while ((decoder.decodeQueueSize > 6 || encoder.encodeQueueSize > 6) && !failure) await wait();
-          const s = v.samples[k];
-          decoder.decode(new root.EncodedVideoChunk({ type: s.sync ? 'key' : 'delta', timestamp: Math.round(s.cts * 1e6 / ts), duration: Math.round((v.samples[k + 1] ? v.samples[k + 1].dts - s.dts : (v.endTime - s.dts)) * 1e6 / ts), data: bufs[k - i] }));
+          const sm = v.samples[k];
+          decoder.decode(new root.EncodedVideoChunk({ type: sm.sync ? 'key' : 'delta', timestamp: Math.round(sm.cts * 1e6 / ts), duration: Math.round((v.samples[k + 1] ? v.samples[k + 1].dts - sm.dts : (v.endTime - sm.dts)) * 1e6 / ts), data: bufs[k - i] }));
         }
         i = j;
       }
       if (!failure) await decoder.flush();
       if (!failure) await encoder.flush();
-    } catch (e) { failure = failure || e; }
+    };
+    try { await Promise.race([work(), stalled]); } catch (e) { failure = failure || e; }
+    clearInterval(guard);
     try { decoder.close(); } catch (e) { /* 閉じ済み */ }
     try { encoder.close(); } catch (e) { /* 閉じ済み */ }
     if (failure) return skip('動画の変換に失敗しました（' + (failure.message || failure) + '）');

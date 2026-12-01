@@ -91,6 +91,17 @@ let r = await run('light.mp4');
 ok(r.skip && /軽い/.test(r.skip), `すでに軽い動画は、そのまま送る（${r.skip}）`);
 r = await run('notvideo.mp4');
 ok(r.skip && /形式/.test(r.skip), `動画でないものは、そのまま送る（${r.skip}）`);
+// 変換が途中で止まったとき（デコーダーが、何も返さなくなる）は、諦めて、元のまま送る
+await page.setInputFiles('#vf', f('audio0.mp4'));
+const stall = await page.evaluate(async () => {
+  const Real = window.VideoDecoder;
+  window.VideoDecoder = class { constructor() { this.decodeQueueSize = 0; } configure() {} decode() {} flush() { return new Promise(() => {}); } close() {} static async isConfigSupported() { return { supported: true }; } };
+  let skip = null; const t0 = performance.now();
+  const r = await VideoLite.compress(document.querySelector('#vf').files[0], { stallMs: 1500, onSkip: (w) => { skip = w; } });
+  window.VideoDecoder = Real;
+  return { r: !!r, skip, sec: (performance.now() - t0) / 1000 };
+});
+ok(!stall.r && /止まりました/.test(stall.skip) && stall.sec < 10, `止まった変換は、諦めて元のまま送る（${stall.skip}・${stall.sec.toFixed(1)}秒）`);
 ok(errors.length === 0, 'ページのエラーなし ' + JSON.stringify(errors));
 
 await browser.close(); server.close(); fs.rmSync(dir, { recursive: true, force: true });

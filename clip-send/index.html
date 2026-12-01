@@ -105,6 +105,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}
       <button data-m="fast">標準（速い）</button>
       <button data-m="orig">元のまま</button>
     </div>
+    <p class="help" style="margin:-4px 2px 12px">「標準」: 写真は長辺 2560px の JPEG に、動画は<b>画質を保ったまま軽く</b>して送ります（解像度・コマ数・音声は変えません。HDR の動画はそのまま送ります）。「元のまま」: 変換せずに送ります。</p>
     <button class="big alt" id="bText">
       <svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>
       テキストを入力して送る
@@ -153,6 +154,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}
 </main>
 <div id="toast" hidden></div>
 
+<script src="video.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s);
@@ -301,7 +303,7 @@ async function runPool(list,n,fn){
   await Promise.all(Array.from({length:Math.min(n,list.length)},async()=>{while(i<list.length){const k=i++;await fn(list[k],k)}}));
 }
 /* ---------- 動画（約 6MB ずつに分けて、1つずつ暗号化して送る。受け取った側が、そろったらつなぐ） ---------- */
-const VIDEO_PART=6*1024*1024,MAX_VIDEO=64*1024*1024;
+const VIDEO_PART=6*1024*1024,MAX_VIDEO=64*1024*1024,MAX_VIDEO_IN=500*1024*1024;   // 軽くする前の動画は 500MB まで
 const isVideoFile=f=>/^video\//.test(f.type||'')||/\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name||'');
 const randHex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function sendVideoParts(size,slice,name,mime,progress){
@@ -316,11 +318,20 @@ async function sendVideoParts(size,slice,name,mime,progress){
 let videoChain=Promise.resolve();   // 動画は1本ずつ送る（同時に何本も送らない）
 function sendVideoFile(f,row){
   const run=async()=>{
-    row.meta(fmtSize(f.size)+'・送信中…');
-    const t0=performance.now(),name=f.name||'動画.mp4',mime=f.type||'video/mp4';
-    await sendVideoParts(f.size,(a,b)=>f.slice(a,b).arrayBuffer(),name,mime,(i,n)=>row.meta(`${fmtSize(f.size)}・${i+1}/${n} を送信中…`));
-    row.meta(fmtSize(f.size)+'・'+((performance.now()-t0)/1000).toFixed(1)+'秒');row.ok();
-    addMine({kind:'video',name,mime,data:await f.arrayBuffer()});
+    // 「標準」のときは、画質を保ったまま軽くしてから送る（解像度・コマ数・音声はそのまま。軽くできない・しないほうがよいときは、元のまま）
+    let blob=f,name=f.name||'動画.mp4',mime=f.type||'video/mp4',note='';
+    if(sizeMode==='fast'&&window.VideoLite&&f.size<=MAX_VIDEO_IN){
+      row.meta(fmtSize(f.size)+'・軽くしています… 0%');
+      let skip='';
+      const r=await VideoLite.compress(f,{onProgress:x=>row.meta(fmtSize(f.size)+'・軽くしています… '+Math.round(x*100)+'%'),onSkip:w=>skip=w}).catch(e=>{skip='変換に失敗しました';return null});
+      if(r){blob=r.blob;mime='video/mp4';name=name.replace(/\.[^.]+$/,'')+'.mp4';note=fmtSize(f.size)+' → '+fmtSize(blob.size)+'・'}
+      else if(skip)note=skip+'・';
+    }
+    row.meta(note+fmtSize(blob.size)+'・送信中…');
+    const t0=performance.now();
+    await sendVideoParts(blob.size,(a,b)=>blob.slice(a,b).arrayBuffer(),name,mime,(i,n)=>row.meta(`${note}${fmtSize(blob.size)}・${i+1}/${n} を送信中…`));
+    row.meta(note+fmtSize(blob.size)+'・'+((performance.now()-t0)/1000).toFixed(1)+'秒');row.ok();
+    addMine({kind:'video',name,mime,data:await blob.arrayBuffer()});
   };
   const p=videoChain.then(run);videoChain=p.catch(()=>{});
   return p.catch(e=>row.ng(e.message||'失敗'));

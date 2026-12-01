@@ -216,6 +216,36 @@ check("軽くする: 小さくならない単色の図は変えない", String(I
 check("軽くする: PNG ではないデータは変えない", String(ImageRecompressor.jpegIfWorthwhile(Data([0xFF, 0xD8, 0xFF, 0xE0, 0, 0])) == nil), "true")
 check("軽くする: 壊れた PNG は変えない", String(ImageRecompressor.jpegIfWorthwhile(Data([0x89, 0x50, 0x4E, 0x47, 1, 2, 3])) == nil), "true")
 
+// 動画を軽くする判断（VideoPlan.swift）
+func plan(_ w: Double = 1920, _ h: Double = 1080, fps: Double = 30, duration: Double = 10, srcMbps: Double, audioBytes: Double = 160_000,
+          fileMB: Double? = nil, hevc: Bool = true, hdr: Bool = false, audioIsAAC: Bool? = true) -> String {
+    let fileSize = fileMB.map { $0 * 1024 * 1024 } ?? (srcMbps * 1e6 / 8 * duration + audioBytes)
+    switch VideoPlan.decide(VideoPlan.Input(width: w, height: h, fps: fps, duration: duration, srcVideoBitrate: srcMbps * 1e6,
+                                            audioBytes: audioBytes, fileSize: fileSize, isHEVC: hevc, isHDR: hdr, audioIsAAC: audioIsAAC)) {
+    case .skip(let why): return "skip:" + why
+    case .compress(let hevc, let bitrate): return (hevc ? "hevc:" : "avc:") + String(format: "%.2f", Double(bitrate) / 1e6)
+    }
+}
+// iPhone の 10 秒・約 12MB（9.6Mbps）の HEVC は、HEVC のまま 5.29Mbps（0.085 × 1920 × 1080 × 30）に
+check("動画の判断: 1080p30 の HEVC", plan(srcMbps: 9.6), "hevc:5.29")
+check("動画の判断: H.264 は 0.12 → 7.46Mbps（元の 85% の 15.3 以下）", plan(srcMbps: 18, hevc: false), "avc:7.46")
+// 大きいファイル（60MB 超）は、軽くなった結果が元の 85% を超えないようにして、必ず軽くする方向へ
+check("動画の判断: 大きいファイルは、元の 85% を上限にする", plan(srcMbps: 8, fileMB: 100, hevc: false), "avc:6.80")
+check("動画の判断: すでに軽い動画は、そのまま", plan(srcMbps: 3), "skip:すでに十分軽い動画です")
+check("動画の判断: HDR は、そのまま", plan(srcMbps: 20, hdr: true), "skip:HDR の動画は、色が変わるので、そのまま送ります")
+check("動画の判断: 音声が AAC 以外は、そのまま", plan(srcMbps: 20, audioIsAAC: false), "skip:音声の形式が AAC ではないので、そのまま送ります")
+check("動画の判断: 音声なしでも軽くできる", plan(srcMbps: 20, audioBytes: 0, audioIsAAC: nil), "hevc:5.29")
+check("動画の判断: 長さが 0 は、読めなかったことにする", plan(duration: 0, srcMbps: 20), "skip:動画の情報を読めませんでした")
+check("動画の判断: 大きさが 0 も、読めなかったことにする", plan(0, 0, srcMbps: 20), "skip:動画の情報を読めませんでした")
+// 長い動画は、送れる大きさ（60MB）に収まる低さまで下げる（4K・60 秒・80Mbps）
+check("動画の判断: 4K・60 秒は、60MB に収まるビットレートに", plan(3840, 2160, duration: 60, srcMbps: 80, audioBytes: 1_000_000, hevc: false), "avc:8.26")
+check("動画の判断: 下限は 0.3Mbps", plan(320, 240, fps: 5, duration: 10, srcMbps: 20, audioBytes: 0, hevc: false), "avc:0.30")
+// 軽くなりすぎない・ならなかったものは使わない
+check("動画の判断: 85% 未満になったら使う", String(VideoPlan.worthUsing(outputSize: 84, inputSize: 100)), "true")
+check("動画の判断: 85% 以上は、元のまま", String(VideoPlan.worthUsing(outputSize: 85, inputSize: 100)), "false")
+check("動画の判断: 空の結果は使わない", String(VideoPlan.worthUsing(outputSize: 0, inputSize: 100)), "false")
+check("動画の判断: 送る名前は mp4", VideoPlan.outputName("IMG_0001.MOV") + "," + VideoPlan.outputName("a.b.mp4") + "," + VideoPlan.outputName("clip"), "IMG_0001.mp4,a.b.mp4,clip.mp4")
+
 // 動画の小分け（VideoParts.swift）
 check("動画: 12MB は 2 個", String(VideoParts.partCount(size: 12 * 1024 * 1024)), "2")
 check("動画: 12MB + 1 は 3 個", String(VideoParts.partCount(size: 12 * 1024 * 1024 + 1)), "3")

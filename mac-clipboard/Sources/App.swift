@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let loginItem = NSMenuItem(title: "ログイン時に起動", action: #selector(AppDelegate.toggleLogin), keyEquivalent: "")
     private let autoSendItem = NSMenuItem(title: "コピーしたら、ほかの端末へ自動で送る", action: #selector(AppDelegate.toggleAutoSend), keyEquivalent: "")
     private let urlActionsItem = NSMenuItem(title: "URL からの貼り付け・送信・変換を許可（Logi Options+ など）", action: #selector(AppDelegate.toggleURLActions), keyEquivalent: "")
+    private let compressVideoItem = NSMenuItem(title: "動画は、画質を保ったまま軽くして送る", action: #selector(AppDelegate.toggleCompressVideo), keyEquivalent: "")
     private let pairItem = NSMenuItem(title: "端末のペアリング…", action: #selector(AppDelegate.openPairing), keyEquivalent: "")
     private let updateItem = NSMenuItem(title: "最新版にアップデート…", action: #selector(AppDelegate.update), keyEquivalent: "")
     private let trustItem = NSMenuItem(title: "自動貼り付けを許可する（アクセシビリティ）…", action: #selector(AppDelegate.openAccessibility), keyEquivalent: "")
@@ -60,6 +61,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         sync.onReceived = { [weak self] count, from in
             self?.flashStatus(symbol: "tray.and.arrow.down.fill", title: " \(from)から\(count)件", seconds: 4)
             NSSound(named: "Tink")?.play()
+        }
+        sync.onStatus = { [weak self] message in
+            self?.flashStatus(symbol: "film", title: " \(message)", seconds: 4)
         }
         sync.onSent = { [weak self] ok, message in
             self?.flashStatus(symbol: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
@@ -132,6 +136,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    @objc private func toggleCompressVideo() { Settings.syncCompressVideo.toggle() }
+
     @objc private func toggleURLActions() { Settings.urlActions.toggle() }
 
     private func registerHotKey(retry: Bool) {
@@ -169,6 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(trustItem)
         menu.addItem(.separator())
         menu.addItem(autoSendItem)
+        menu.addItem(compressVideoItem)
         menu.addItem(pairItem)
         menu.addItem(urlActionsItem)
         menu.addItem(.separator())
@@ -205,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pairItem.title = "端末のペアリング…（iPhone・Windows・Android）"
         pairItem.state = sync.paired && sync.connected ? .on : .off
         autoSendItem.state = Settings.syncAutoSend ? .on : .off
+        compressVideoItem.state = Settings.syncCompressVideo ? .on : .off
         urlActionsItem.state = Settings.urlActions ? .on : .off
         let used = ByteCountFormatter.string(fromByteCount: store.totalBytes(), countStyle: .file)
         storageItem.title = "履歴の容量: \(used) ／ 上限 \(StoragePolicy.label(mb: Settings.maxStorageMB))"
@@ -344,6 +352,12 @@ enum Settings {
     static var syncAutoSend: Bool {
         get { UserDefaults.standard.object(forKey: "syncAutoSend") as? Bool ?? false }
         set { UserDefaults.standard.set(newValue, forKey: "syncAutoSend") }
+    }
+
+    /// 動画を送るとき、画質を保ったまま軽くしてから送る（最初はオン。HDR・すでに軽い動画などは、そのまま送る）
+    static var syncCompressVideo: Bool {
+        get { UserDefaults.standard.object(forKey: "syncCompressVideo") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "syncCompressVideo") }
     }
 
     /// URL（clipshelf://paste・send・transform・pause）での操作を許可する（最初はオフ。open は、この設定に関係なく動く）

@@ -22,6 +22,8 @@ final class SyncManager: ObservableObject {
     var onReceived: ((Int, String) -> Void)?
     /// iPhone へ送ったとき（成功か、表示するメッセージ）
     var onSent: ((Bool, String) -> Void)?
+    /// 動画を軽くしている間の知らせ（メニューバーに出す）
+    var onStatus: ((String) -> Void)?
 
     private let store: ClipStore
     private let paster: Paster
@@ -536,9 +538,12 @@ final class SyncManager: ObservableObject {
                     fail(e.message)
                 case .success(let p) where p.kind == "video":
                     guard let file = p.file else { fail("動画を読み込めません"); return }
-                    self.sendVideo(file, name: p.name, mime: p.mime) { error in
-                        if let error { fail(error) } else {
-                            self.sendNext(items, index: index + 1, sent: sent + 1, firstError: firstError, quiet: quiet)
+                    self.lightenVideo(file, name: p.name, mime: p.mime) { send, name, mime, cleanup in
+                        self.sendVideo(send, name: name, mime: mime) { error in
+                            cleanup()
+                            if let error { fail(error) } else {
+                                self.sendNext(items, index: index + 1, sent: sent + 1, firstError: firstError, quiet: quiet)
+                            }
                         }
                     }
                 case .success(let p):
@@ -555,6 +560,36 @@ final class SyncManager: ObservableObject {
                             fail("通信できませんでした")
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /// 送る前に、動画を軽くする（設定がオンのとき）。軽くできない・しないほうがよいときは、元のまま。
+    /// 終わったら done(送るファイル, 名前, 形式, 後片付け) を、メインスレッドで呼ぶ
+    private func lightenVideo(_ file: URL, name: String, mime: String,
+                              done: @escaping (URL, String, String, @escaping () -> Void) -> Void) {
+        guard Settings.syncCompressVideo else { done(file, name, mime, {}); return }
+        let sizeText = { (url: URL) -> String in
+            ByteCountFormatter.string(fromByteCount: Int64((try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0), countStyle: .file)
+        }
+        onStatus?("動画を軽くしています…")
+        Task { [weak self] in
+            var lastShown = -1.0
+            var reason = ""
+            let output = await VideoCompressor.compress(file, onProgress: { p in
+                guard p - lastShown >= 0.05 || p >= 1 else { return }
+                lastShown = p
+                DispatchQueue.main.async { self?.onStatus?("動画を軽くしています… \(Int(p * 100))%") }
+            }, onSkip: { reason = $0 })
+            await MainActor.run {
+                guard let self else { return }
+                if let output {
+                    self.onStatus?("動画を軽くしました（\(sizeText(file)) → \(sizeText(output))）")
+                    done(output, VideoPlan.outputName(name), "video/mp4") { try? FileManager.default.removeItem(at: output.deletingLastPathComponent()) }
+                } else {
+                    if !reason.isEmpty { self.onStatus?(reason) }
+                    done(file, name, mime, {})
                 }
             }
         }

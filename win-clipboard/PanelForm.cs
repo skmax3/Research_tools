@@ -67,7 +67,7 @@ public sealed class PanelForm : Form
     protected override bool ShowWithoutActivation => false;
 
     /// パネルを出す／しまう（ショートカットキー・トレイから）
-    public void Toggle()
+    public void Toggle(string? kind = null)
     {
         if (Visible) { Hide(); return; }
         target = Win32.Foreground();
@@ -86,13 +86,14 @@ public sealed class PanelForm : Form
         var screen = Screen.FromPoint(Cursor.Position).WorkingArea;
         Bounds = new Rectangle(screen.X, screen.Bottom - PanelHeight, screen.Width, PanelHeight);
         search.Text = "";
-        kindFilter = "all";
+        kindFilter = kind ?? "all";
         sourceFilter = null;
         confirmDelete = false;
         strip.ResetPosition();
         ApplyFilter();
         Show();
         Activate();
+        Win32.Activate(Handle);
         search.Focus();
     }
 

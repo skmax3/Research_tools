@@ -17,7 +17,7 @@ Mac のクリップ棚（`mac-clipboard/`）・iPhone 用のページ（`clip-se
    1. Mac のクリップ棚のメニューバーのアイコン →「端末のペアリング…」
    2. 「**Windows・Android アプリ用のコードをコピー**」を押す
    3. そのコードを、Windows の窓に貼り付けて「ペアリング」（コードは、メモや自分宛てのメッセージなどで Windows に送れる。自分の端末以外には送らない）
-5. トレイにアイコンが出れば完了。右クリックで、「Windows の起動時に自動で開始」をオンにしておくと便利
+5. トレイにアイコンが出れば完了。**exe は、置いたまま動かさない場所**（例 `%LOCALAPPDATA%ProgramsClipShelfWin`）に置き、右クリックで「Windows の起動時に自動で開始」をオンにしておくと便利
 
 ### どの端末からでもペアリングできる
 - ペアリング済みの端末の「**ほかの端末をペアリング**」（iPhone のページは「設定」の中、Android は本体の画面、Windows はトレイ →「ペアリング…」）で、**ペアリング用リンク**を LINE・メールなどで自分の端末に送る
@@ -43,6 +43,24 @@ Mac のクリップ棚（`mac-clipboard/`）・iPhone 用のページ（`clip-se
 - 色ラベルは、動画＝ピンク。
 - Windows: エクスプローラーで動画ファイルをコピーしてから Ctrl+Alt+S、または、履歴パネルで動画を選んで Ctrl+I（ほかの端末へ送る）。
 
+
+## ほかのアプリ・ボタンから呼ぶ（Logi Options+ など）
+`clipshelf://` で、Mac 版と同じように呼べる。Windows では、アプリの起動時に自動で登録される。
+
+| 呼び出し | できること | 許可 |
+|---|---|---|
+| `clipshelf://open` | 履歴パネルを開く／閉じる（Alt+Shift+X と同じ） | 不要 |
+| `clipshelf://open?kind=image` | 種類（`text` / `link` / `image` / `video`）で絞り込んで開く | 不要 |
+| `clipshelf://paste?n=2` | 新しいほうから n 番目（1〜9）を、今のアプリに貼る。**ひとつ前のコピー**を貼るのに便利。`&kind=image` も付けられる | 要 |
+| `clipshelf://send` | 今のコピーを、ほかの端末へ送る | 要 |
+| `clipshelf://pause`（`?state=on` / `off`） | 記録の一時停止を切り替える | 要 |
+| `clipshelf://update` | 最新版に更新する | 要 |
+
+- 「許可」が「要」のものは、トレイの右クリック →「clipshelf:// からの貼り付け・送信を許可」をオンにしたときだけ動く（ウェブページなどに勝手に呼ばれないように）。
+- Logi Options+ では、ボタンに「アプリケーションを開く」で `ClipShelfWin.exe` を選び、引数（パラメータ）に `clipshelf://open` などを入れる。引数を受け付けないときは、「キーストローク」で `Alt+Shift+X` を割り当てればよい。
+- 動いているアプリがあれば、引数つきで `ClipShelfWin.exe` をもう一度起動しても、二重にはならず、動いているほうに伝わる。引数なしで起動し直すと、パネルが開く。
+- 試す: PowerShell で `Start-Process "clipshelf://open"`
+
 ## 高速モードで届いたもの
 iPhone の「ショートカット」から直接送ったもの（`mac-clipboard/README.md` 参照）は、ふつうは Mac だけが開ける。Mac の「Windows・Android アプリ用のコード」には Mac と同じ高速モードの鍵が入っているので、このアプリでも開ける。
 iPhone の HEIC 写真は Windows が表示できないことがあるため、その場合は、`ダウンロード\ClipShelf` に保存して、そのファイルをコピーした状態にする。
@@ -50,7 +68,7 @@ iPhone の HEIC 写真は Windows が表示できないことがあるため、�
 ## 困ったとき
 - 届かない・送れない: トレイの右クリックで「状態」を見る。`%APPDATA%\ClipShelfWin\log.txt` に、うまくいかなかった理由が残る。
 - 設定は `%APPDATA%\ClipShelfWin\config.json`（自分のユーザーだけが読める場所。外部には送らない）。ペアリングを解除するときは、トレイ →「ペアリング…」→「ペアリングを解除」
-- 更新: トレイの右クリック →「最新版をダウンロードするページを開く」で、新しい zip を取って、上書きする
+- 更新: トレイの右クリック →「最新版にアップデート」を押すだけ（新しい版を取ってきて、入れ替えて、自動で開き直す）。ページを開いて手で入れ替えたいときは「最新版のページを開く」
 
 ## 開発メモ
 - C#（.NET 8、Windows Forms）。外部のライブラリ（NuGet）は使わない。
@@ -62,5 +80,7 @@ iPhone の HEIC 写真は Windows が表示できないことがあるため、�
   - `Agent.cs`: 送受信の本体
   - `ClipboardIO.cs`: クリップボードの読み書き
   - `MessageWindow.cs`: クリップボードの変更・ショートカットキーの受け取り
-  - `TrayApp.cs` / `PairForm.cs` / `Program.cs`: トレイとペアリングの窓
+  - `DeepLink.cs`: `clipshelf://` の読み取り（テストあり）
+  - `Updater.cs`: 最新版への自動更新
+  - `TrayApp.cs` / `PairForm.cs` / `Program.cs`: トレイとペアリングの窓（`Program.cs` は、二重起動のとき引数を動いているほうへ伝える）
 - テスト: `win-clipboard.Tests/`（`dotnet run --project win-clipboard.Tests`。画面を持たない部分だけ）

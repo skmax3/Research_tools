@@ -23,8 +23,9 @@ public sealed class TrayApp : ApplicationContext
     readonly ToolStripMenuItem autoCopyItem = new("届いたら、すぐクリップボードに入れる");
     readonly ToolStripMenuItem pauseItem = new("記録を一時停止する");
     readonly ToolStripMenuItem startupItem = new("Windows の起動時に自動で開始");
+    readonly ToolStripMenuItem urlItem = new("clipshelf:// からの貼り付け・送信を許可（Logi Options+ など）");
 
-    public TrayApp()
+    public TrayApp(string? startArg = null)
     {
         Theme.Refresh();
         history.Load();
@@ -36,7 +37,8 @@ public sealed class TrayApp : ApplicationContext
         var open = new ToolStripMenuItem("履歴を開く（Alt+Shift+X）", null, (_, _) => panel.Toggle());
         var send = new ToolStripMenuItem("今のコピーを、ほかの端末へ送る（Ctrl+Alt+S）", null, (_, _) => agent.SendClipboardNow());
         var pair = new ToolStripMenuItem("ペアリング…", null, (_, _) => ShowPairForm());
-        var update = new ToolStripMenuItem("最新版をダウンロードするページを開く", null, (_, _) => OpenUrl(ReleasePage));
+        var update = new ToolStripMenuItem("最新版にアップデート（自動で入れ替えて開き直す）", null, (_, _) => _ = UpdateAsync());
+        var updatePage = new ToolStripMenuItem("最新版のページを開く", null, (_, _) => OpenUrl(ReleasePage));
         var quit = new ToolStripMenuItem("終了", null, (_, _) => ExitThread());
 
         autoSendItem.CheckOnClick = true;
@@ -52,10 +54,14 @@ public sealed class TrayApp : ApplicationContext
         startupItem.Checked = StartupEnabled();
         startupItem.CheckedChanged += (_, _) => SetStartup(startupItem.Checked);
 
+        urlItem.CheckOnClick = true;
+        urlItem.Checked = config.AllowUrlActions;
+        urlItem.CheckedChanged += (_, _) => { config.AllowUrlActions = urlItem.Checked; config.Save(); };
+
         menu.Items.AddRange(new ToolStripItem[]
         {
             stateItem, new ToolStripSeparator(), open, send, recentItem, new ToolStripSeparator(),
-            autoSendItem, autoCopyItem, pauseItem, startupItem, new ToolStripSeparator(), pair, update, quit,
+            autoSendItem, autoCopyItem, pauseItem, startupItem, urlItem, new ToolStripSeparator(), pair, update, updatePage, quit,
         });
         menu.Opening += (_, _) => RefreshMenu();
 
@@ -77,9 +83,60 @@ public sealed class TrayApp : ApplicationContext
         if (!window.RegisterHotKey(HotKeyPanel, MessageWindow.Alt | MessageWindow.Shift, Keys.X))
             tray.ShowBalloonTip(5000, "Alt+Shift+X を登録できませんでした", "ほかのアプリが使っているようです。トレイのメニューからも開けます。", ToolTipIcon.Warning);
 
+        RegisterUrlScheme();
+        Program.Listen(HandleLink);
         UpdateText();
         agent.Start();
         if (!config.Paired) ShowPairForm();  // 最初に起動したときは、ペアリングの窓を出す
+        else if (startArg is not null) HandleLink(startArg);
+    }
+
+    // ---- clipshelf:// （Logi Options+ などから呼ぶ。Mac 版と同じ） ----
+
+    void HandleLink(string line)
+    {
+        Log.Write("呼び出し: " + line);
+        var link = DeepLink.Parse(line);
+        if (link is null) { Log.Write("知らない呼び出し: " + line); return; }
+        if (link.NeedsPermission && !config.AllowUrlActions)
+        {
+            tray.ShowBalloonTip(5000, "clipshelf:// の操作は未許可です", "トレイのメニューで「clipshelf:// からの貼り付け・送信を許可」をオンにしてください。", ToolTipIcon.Warning);
+            return;
+        }
+        switch (link.Action)
+        {
+            case "open": panel.Toggle(link.Kind); break;
+            case "paste":
+                {
+                    var list = history.Items.Where(i => link.Kind is null || i.Category == link.Kind).ToList();
+                    if (link.N <= list.Count) _ = agent.PasteAsync(new List<HistoryItem> { list[link.N - 1] }, false, Win32.Foreground());
+                    break;
+                }
+            case "send": agent.SendClipboardNow(); break;
+            case "pause": pauseItem.Checked = link.State is null ? !pauseItem.Checked : link.State == "on"; break;
+            case "update": _ = UpdateAsync(); break;
+        }
+    }
+
+    async Task UpdateAsync()
+    {
+        if (await Updater.RunAsync((t, m) => tray.ShowBalloonTip(5000, t, m, ToolTipIcon.Info))) ExitThread();
+    }
+
+    /// clipshelf:// を、この exe に結びつける（現在のユーザーだけ。exe の場所が変わっても、起動のたびに直す）
+    static void RegisterUrlScheme()
+    {
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (exe is null) return;
+            using var key = Registry.CurrentUser.CreateSubKey(@"Software\Classes\clipshelf");
+            key.SetValue("", "URL:ClipShelf");
+            key.SetValue("URL Protocol", "");
+            using var cmd = key.CreateSubKey(@"shell\open\command");
+            cmd.SetValue("", $"\"{exe}\" \"%1\"");
+        }
+        catch (Exception e) { Log.Write("clipshelf:// を登録できませんでした: " + e.Message); }
     }
 
     static Icon LoadIcon()

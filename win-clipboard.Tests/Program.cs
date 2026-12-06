@@ -176,6 +176,18 @@ Check("でたらめは拒否", (PairInfo.Parse("でたらめ") is null).ToString
 Check("空は拒否", (PairInfo.Parse("") is null).ToString(), "True");
 Check("短い秘密は拒否", (PairInfo.Parse("k=short") is null).ToString(), "True");
 
+// ---- clipshelf:// の読み取り ----
+var dl = DeepLink.Parse("clipshelf://open?kind=image");
+Check("open+kind", $"{dl?.Action}/{dl?.Kind}/{dl?.NeedsPermission}", "open/image/False");
+dl = DeepLink.Parse("clipshelf://paste?n=2");
+Check("paste n=2", $"{dl?.Action}/{dl?.N}/{dl?.NeedsPermission}", "paste/2/True");
+Check("paste n 範囲外は 1", DeepLink.Parse("clipshelf://paste?n=12")?.N.ToString() ?? "", "1");
+Check("pause state", DeepLink.Parse("clipshelf://pause?state=off")?.State ?? "", "off");
+Check("末尾スラッシュ・大文字", DeepLink.Parse("CLIPSHELF://Send/")?.Action ?? "", "send");
+Check("知らない操作は拒否", (DeepLink.Parse("clipshelf://format") is null).ToString(), "True");
+Check("別のスキームは拒否", (DeepLink.Parse("https://example.com") is null).ToString(), "True");
+Check("知らない kind は無視", DeepLink.Parse("clipshelf://open?kind=zzz")?.Kind ?? "なし", "なし");
+
 if (failed > 0)
 {
     Console.WriteLine($"{failed} 件失敗");

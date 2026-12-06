@@ -15,6 +15,8 @@ public sealed class Config
     public bool AutoCopy { get; set; } = true;
     /// 記録を一時停止する（コピーを履歴に入れない・自動で送らない）
     public bool Paused { get; set; }
+    /// clipshelf:// からの貼り付け・送信・一時停止・更新を許可する（最初はオフ。ウェブページなどに勝手に呼ばれないように）
+    public bool AllowUrlActions { get; set; }
     public long LastSeq { get; set; }
 
     public bool Paired => Secret.Length > 0;

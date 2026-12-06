@@ -1,0 +1,15 @@
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\bin\Debug\net8.0\Tests.exe
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\bin\Debug\net8.0\Tests.deps.json
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\bin\Debug\net8.0\Tests.runtimeconfig.json
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\bin\Debug\net8.0\Tests.dll
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\bin\Debug\net8.0\Tests.pdb
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\obj\Debug\net8.0\Tests.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\obj\Debug\net8.0\Tests.AssemblyInfoInputs.cache
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\obj\Debug\net8.0\Tests.AssemblyInfo.cs
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\obj\Debug\net8.0\Tests.csproj.CoreCompileInputs.cache
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\obj\Debug\net8.0\Tests.sourcelink.json
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\obj\Debug\net8.0\Tests.dll
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\obj\Debug\net8.0\refint\Tests.dll
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\obj\Debug\net8.0\Tests.pdb
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\obj\Debug\net8.0\Tests.genruntimeconfig.cache
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard.Tests\obj\Debug\net8.0\ref\Tests.dll

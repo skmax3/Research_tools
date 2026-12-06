@@ -33,7 +33,7 @@ public sealed class TrayApp : ApplicationContext
         agent.Notify += (title, text) => tray.ShowBalloonTip(4000, title, text, ToolTipIcon.Info);
         agent.StateChanged += UpdateText;
 
-        var open = new ToolStripMenuItem("履歴を開く（Ctrl+Alt+X）", null, (_, _) => panel.Toggle());
+        var open = new ToolStripMenuItem("履歴を開く（Alt+Shift+X）", null, (_, _) => panel.Toggle());
         var send = new ToolStripMenuItem("今のコピーを、ほかの端末へ送る（Ctrl+Alt+S）", null, (_, _) => agent.SendClipboardNow());
         var pair = new ToolStripMenuItem("ペアリング…", null, (_, _) => ShowPairForm());
         var update = new ToolStripMenuItem("最新版をダウンロードするページを開く", null, (_, _) => OpenUrl(ReleasePage));
@@ -74,8 +74,8 @@ public sealed class TrayApp : ApplicationContext
         if (!window.RegisterHotKey(HotKeySend, MessageWindow.Control | MessageWindow.Alt, Keys.S))
             tray.ShowBalloonTip(5000, "Ctrl+Alt+S を登録できませんでした", "ほかのアプリが使っているようです。トレイのメニューからも送れます。", ToolTipIcon.Warning);
 
-        if (!window.RegisterHotKey(HotKeyPanel, MessageWindow.Control | MessageWindow.Alt, Keys.X))
-            tray.ShowBalloonTip(5000, "Ctrl+Alt+X を登録できませんでした", "ほかのアプリが使っているようです。トレイのメニューからも開けます。", ToolTipIcon.Warning);
+        if (!window.RegisterHotKey(HotKeyPanel, MessageWindow.Alt | MessageWindow.Shift, Keys.X))
+            tray.ShowBalloonTip(5000, "Alt+Shift+X を登録できませんでした", "ほかのアプリが使っているようです。トレイのメニューからも開けます。", ToolTipIcon.Warning);
 
         UpdateText();
         agent.Start();

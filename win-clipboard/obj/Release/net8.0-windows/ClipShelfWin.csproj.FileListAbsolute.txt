@@ -1,0 +1,15 @@
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\bin\Release\net8.0-windows\ClipShelfWin.exe
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\bin\Release\net8.0-windows\ClipShelfWin.deps.json
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\bin\Release\net8.0-windows\ClipShelfWin.runtimeconfig.json
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\bin\Release\net8.0-windows\ClipShelfWin.dll
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\bin\Release\net8.0-windows\ClipShelfWin.pdb
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\obj\Release\net8.0-windows\ClipShelfWin.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\obj\Release\net8.0-windows\ClipShelfWin.AssemblyInfoInputs.cache
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\obj\Release\net8.0-windows\ClipShelfWin.AssemblyInfo.cs
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\obj\Release\net8.0-windows\ClipShelfWin.csproj.CoreCompileInputs.cache
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\obj\Release\net8.0-windows\ClipShelfWin.sourcelink.json
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\obj\Release\net8.0-windows\ClipShelfWin.dll
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\obj\Release\net8.0-windows\refint\ClipShelfWin.dll
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\obj\Release\net8.0-windows\ClipShelfWin.pdb
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\obj\Release\net8.0-windows\ClipShelfWin.genruntimeconfig.cache
+C:\Users\syuuu\OneDrive\ドキュメント\GitHub\Research_tools\win-clipboard\obj\Release\net8.0-windows\ref\ClipShelfWin.dll

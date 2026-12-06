@@ -3,7 +3,7 @@ namespace ClipShelfWin;
 /// 画面の下から出てくる履歴パネル（Mac 版と同じ見た目・操作）
 public sealed class PanelForm : Form
 {
-    const int PanelHeight = 372;
+    static int PanelHeight => Theme.S(372);
 
     readonly HistoryStore history;
     readonly Agent agent;
@@ -11,6 +11,8 @@ public sealed class PanelForm : Form
     readonly ChipBar chips = new();
     readonly CardStrip strip;
     readonly Label hint = new();
+    readonly Panel spacerA = new() { Dock = DockStyle.Top, Height = 6 };
+    readonly Panel spacerB = new() { Dock = DockStyle.Top, Height = 6 };
 
     IntPtr target = IntPtr.Zero;
     string kindFilter = "all";
@@ -53,9 +55,9 @@ public sealed class PanelForm : Form
         // 追加する順番に注意（Dock は後から足したものが外側）
         Controls.Add(strip);
         Controls.Add(hint);
-        Controls.Add(new Panel { Dock = DockStyle.Top, Height = 6 });
+        Controls.Add(spacerA);
         Controls.Add(chips);
-        Controls.Add(new Panel { Dock = DockStyle.Top, Height = 6 });
+        Controls.Add(spacerB);
         Controls.Add(search);
 
         history.Changed += () => { if (Visible) ApplyFilter(); };
@@ -70,6 +72,11 @@ public sealed class PanelForm : Form
         if (Visible) { Hide(); return; }
         target = Win32.Foreground();
         Theme.Refresh();
+        Theme.Scale = DeviceDpi / 96f;
+        Padding = new Padding(Theme.S(16), Theme.S(12), Theme.S(16), Theme.S(8));
+        hint.Height = Theme.S(26);
+        chips.Height = Theme.S(28);
+        spacerA.Height = spacerB.Height = Theme.S(6);
         BackColor = Theme.Bg;
         search.BackColor = Theme.Card;
         search.ForeColor = Theme.Text;

@@ -12,6 +12,10 @@ public static class Theme
     public static Color Text { get; private set; }
     public static Color Muted { get; private set; }
     public static Color Border { get; private set; }
+    /// 画面の拡大率（Windows の「拡大/縮小」）。文字は自動で大きくなるので、ピクセルで決めた大きさも合わせる
+    public static float Scale { get; set; } = 1f;
+    public static int S(int v) => (int)Math.Round(v * Scale);
+
     public static readonly Color Accent = Color.FromArgb(10, 132, 255);
 
     public static readonly Font Body = new("Yu Gothic UI", 10f);
@@ -76,7 +80,7 @@ public sealed class ChipBar : Control
     public ChipBar()
     {
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-        Height = 28;
+        Height = Theme.S(28);
     }
 
     public void SetChips(List<Chip> list)
@@ -95,7 +99,7 @@ public sealed class ChipBar : Control
         foreach (var chip in chips)
         {
             var size = TextRenderer.MeasureText(g, chip.Text, Theme.SmallBold);
-            var rect = new Rectangle(x, 2, size.Width + 18, Height - 6);
+            var rect = new Rectangle(x, Theme.S(2), size.Width + Theme.S(18), Height - Theme.S(6));
             if (rect.Right > Width) break;
             rects.Add(rect);
             using (var path = Theme.Rounded(rect, rect.Height / 2))
@@ -110,7 +114,7 @@ public sealed class ChipBar : Control
             }
             TextRenderer.DrawText(g, chip.Text, Theme.SmallBold, rect, chip.On ? Color.White : Theme.Text,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            x = rect.Right + 6;
+            x = rect.Right + Theme.S(6);
         }
     }
 
@@ -127,7 +131,10 @@ public sealed class ChipBar : Control
 /// カードを横に並べて見せる部分（Mac 版のパネルと同じ見た目）
 public sealed class CardStrip : Control
 {
-    public const int CardW = 230, CardH = 224, Gap = 12, Pad = 16;
+    static int CardW => Theme.S(230);
+    static int CardH => Theme.S(224);
+    static int Gap => Theme.S(12);
+    static int Pad => Theme.S(16);
 
     readonly HistoryStore history;
     List<HistoryItem> items = new();
@@ -172,7 +179,7 @@ public sealed class CardStrip : Control
         Picked.Clear();
     }
 
-    Rectangle CardRect(int i) => new(Pad + i * (CardW + Gap) - scrollX, 6, CardW, CardH);
+    Rectangle CardRect(int i) => new(Pad + i * (CardW + Gap) - scrollX, Theme.S(6), CardW, CardH);
 
     void ClampScroll()
     {
@@ -297,7 +304,8 @@ public sealed class CardStrip : Control
     {
         var category = item.Category;
         var color = Theme.CategoryColor(category);
-        using var path = Theme.Rounded(r, 12);
+        int S(int v) => Theme.S(v);
+        using var path = Theme.Rounded(r, S(12));
         using (var fill = new SolidBrush(Theme.Card)) g.FillPath(fill, path);
         if (pickOrder > 0)
         {
@@ -306,21 +314,21 @@ public sealed class CardStrip : Control
         }
         // 上の色の帯（種類の色）
         g.SetClip(path);
-        using (var bar = new SolidBrush(color)) g.FillRectangle(bar, r.X, r.Y, r.Width, 4);
+        using (var bar = new SolidBrush(color)) g.FillRectangle(bar, r.X, r.Y, r.Width, S(4));
         g.ResetClip();
 
         // 種類のラベル
         var label = Theme.CategoryLabel(category);
         var labelSize = TextRenderer.MeasureText(g, label, Theme.SmallBold);
-        var capsule = new Rectangle(r.X + 10, r.Y + 12, labelSize.Width + 14, 20);
-        using (var capsulePath = Theme.Rounded(capsule, 10))
+        var capsule = new Rectangle(r.X + S(10), r.Y + S(12), labelSize.Width + S(14), S(20));
+        using (var capsulePath = Theme.Rounded(capsule, S(10)))
         using (var capsuleFill = new SolidBrush(color))
             g.FillPath(capsuleFill, capsulePath);
         TextRenderer.DrawText(g, label, Theme.SmallBold, capsule, Color.White,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
         // 右上: ピン留め・選択の丸
-        var circle = new Rectangle(r.Right - 30, r.Y + 12, 20, 20);
+        var circle = new Rectangle(r.Right - S(30), r.Y + S(12), S(20), S(20));
         using (var pen = new Pen(pickOrder > 0 ? Theme.Accent : Theme.Muted, 1.6f)) g.DrawEllipse(pen, circle);
         if (pickOrder > 0)
         {
@@ -330,11 +338,11 @@ public sealed class CardStrip : Control
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
         if (item.Pinned)
-            TextRenderer.DrawText(g, "★", Theme.Body, new Rectangle(r.Right - 56, r.Y + 11, 22, 22), Color.FromArgb(255, 159, 10),
+            TextRenderer.DrawText(g, "★", Theme.Body, new Rectangle(r.Right - S(56), r.Y + S(11), S(22), S(22)), Color.FromArgb(255, 159, 10),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         // 中身
-        var content = new Rectangle(r.X + 10, r.Y + 40, r.Width - 20, r.Height - 40 - 30);
+        var content = new Rectangle(r.X + S(10), r.Y + S(40), r.Width - S(20), r.Height - S(70));
         if (item.Kind == "text")
         {
             var text = item.Text.Length > 600 ? item.Text[..600] : item.Text;
@@ -379,16 +387,16 @@ public sealed class CardStrip : Control
             if (item.Bytes > 0) meta.Add(SizeText(item.Bytes));
         }
         meta.Add(Ago(item.Time));
-        var footer = new Rectangle(r.X + 10, r.Bottom - 26, r.Width - 70, 20);
+        var footer = new Rectangle(r.X + S(10), r.Bottom - S(26), r.Width - S(70), S(20));
         TextRenderer.DrawText(g, string.Join("・", meta), Theme.Small, footer, Theme.Muted,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         if (index < 9)
-            TextRenderer.DrawText(g, $"Ctrl+{index + 1}", Theme.Small, new Rectangle(r.Right - 62, r.Bottom - 26, 54, 20), Theme.Muted,
+            TextRenderer.DrawText(g, $"Ctrl+{index + 1}", Theme.Small, new Rectangle(r.Right - S(62), r.Bottom - S(26), S(54), S(20)), Theme.Muted,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
         // 枠: カーソルは太い青、選択中は細い青、ふだんは薄い線
         var borderColor = current ? Theme.Accent : pickOrder > 0 ? Color.FromArgb(160, Theme.Accent) : Theme.Border;
-        using var border = new Pen(borderColor, current ? 3f : pickOrder > 0 ? 2f : 1f);
+        using var border = new Pen(borderColor, (current ? 3f : pickOrder > 0 ? 2f : 1f) * Theme.Scale);
         g.DrawPath(border, path);
     }
 }

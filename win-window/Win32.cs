@@ -19,11 +19,23 @@ internal static class Win32
     public const uint SWP_NOACTIVATE = 0x0010;
     public const int GWL_EXSTYLE = -20;
     public const long WS_EX_TOOLWINDOW = 0x80;
+    public const long WS_EX_APPWINDOW = 0x40000;
+    public const long WS_EX_NOACTIVATE = 0x08000000;
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
     public const int DWMWA_CLOAKED = 14;
     public const int ERROR_ACCESS_DENIED = 5;
     public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
     public const uint WINEVENT_OUTOFCONTEXT = 0;
+
+    public const long WS_EX_TOPMOST = 0x8;
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
+
+    public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc proc, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetApplicationUserModelId(IntPtr process, ref uint length, StringBuilder id);
 
     public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
 

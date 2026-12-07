@@ -3,7 +3,7 @@ namespace MadoWariWin;
 
 public sealed record WindowInfo(
     string ClassName, string Title, string ProcessName,
-    bool Visible, bool Minimized, bool Cloaked, bool ToolWindow);
+    bool Visible, bool Minimized, bool Cloaked, bool ToolWindow, bool Overlay = false);
 
 public static class WindowRule
 {
@@ -13,7 +13,8 @@ public static class WindowRule
 
     public static bool Movable(WindowInfo w)
     {
-        if (!w.Visible || w.Minimized || w.Cloaked || w.ToolWindow) return false;
+        // Overlay は、操作の対象にならない重ね表示（音声入力アプリの小さな印など）
+        if (!w.Visible || w.Minimized || w.Cloaked || w.ToolWindow || w.Overlay) return false;
         if (string.IsNullOrWhiteSpace(w.Title)) return false;
         if (ShellClasses.Contains(w.ClassName)) return false;
         // 常に表示しておくダッシュボード（Rainmeter・Macro Deck）は動かさない

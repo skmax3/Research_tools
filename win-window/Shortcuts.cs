@@ -8,9 +8,9 @@ public enum ActionKind
     Half,     // 今の列の上半分・下半分
     Display,  // 隣の画面へ（Step: -1 左、+1 右）
     Undo,
-    Panel,    // 配置パネル（段階 2）
-    Ai,       // AI と並べる（段階 2）
-    Preset,   // 配置プリセット（段階 2。Step が番号、0 始まり）
+    Panel,    // 配置パネル
+    Ai,       // AI と並べる
+    Preset,   // 配置プリセット（Step が番号、0 始まり）
     Tidy,     // この画面を整理（段階 3）
     Focus,    // 隣のウィンドウへ移る（段階 3）
     Swap,     // 入れ替え（段階 3）
@@ -24,7 +24,7 @@ public sealed record Shortcut(string Id, string Title, ActionKind Kind, KeyCombo
     public Direction Direction { get; init; }
 
     /// いまの版で使えるか。まだ作っていない操作のキーは登録しない（ほかのアプリの邪魔をしないように）
-    public bool Ready => Kind is ActionKind.Snap or ActionKind.Half or ActionKind.Display or ActionKind.Undo;
+    public bool Ready => Kind is not (ActionKind.Tidy or ActionKind.Focus or ActionKind.Swap);
 
     static KeyCombo Key(int vk, int mods = KeyCombo.CtrlAlt) => KeyCombo.Of(vk, mods);
 

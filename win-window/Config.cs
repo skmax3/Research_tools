@@ -15,6 +15,18 @@ public sealed class Config
     /// 自分で変えたキー（id → キー。null は「使わない」）
     public Dictionary<string, KeyCombo?> Keys { get; set; } = new();
 
+    /// 配置プリセット（上から順に Alt+Shift+1〜9）
+    public List<Preset> Presets { get; set; } = Preset.Defaults();
+    /// 配置パネルで最初に選ぶ画面
+    public ScreenTarget PanelScreen { get; set; } = ScreenTarget.Mouse;
+    /// 「AI と並べる」の相手（exe の名前と表示名）、左右、幅（画面に対する割合）
+    public string AiApp { get; set; } = KnownApp.Claude.Exe;
+    public string AiName { get; set; } = KnownApp.Claude.Name;
+    public bool AiOnLeft { get; set; } = true;
+    public double AiFraction { get; set; } = 1.0 / 3.0;
+    /// 一度見たアプリの起動のしかた（exe の名前 → 場所）
+    public Dictionary<string, string> Launchers { get; set; } = new();
+
     /// いま使うキー
     public KeyCombo? ComboFor(Shortcut s) => Keys.TryGetValue(s.Id, out var k) ? k : s.Default;
 
@@ -28,7 +40,7 @@ public sealed class Config
         try
         {
             if (!File.Exists(FilePath)) return new Config();
-            return JsonSerializer.Deserialize<Config>(File.ReadAllText(FilePath)) ?? new Config();
+            return JsonSerializer.Deserialize<Config>(File.ReadAllText(FilePath), Preset.Json) ?? new Config();
         }
         catch (Exception e)
         {
@@ -42,7 +54,7 @@ public sealed class Config
         try
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Preset.Json));
         }
         catch (Exception e) { Log.Write("設定を保存できませんでした: " + e.Message); }
     }

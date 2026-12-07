@@ -11,6 +11,11 @@ public sealed class TrayApp : ApplicationContext
 
     readonly Config config = Config.Load();
     readonly WindowMover mover;
+    readonly Arranger arranger;
+    readonly ToolStripMenuItem presetItem = new("配置プリセット");
+    readonly ToolStripMenuItem panelItem = new("配置パネルを開く…");
+    readonly ToolStripMenuItem aiItem = new("AI と並べる");
+    PanelForm? panel;
     readonly ForegroundTracker tracker = new();
     readonly HotKeys hotKeys = new();
     readonly Toast toast = new();
@@ -25,6 +30,11 @@ public sealed class TrayApp : ApplicationContext
         mover = new WindowMover(config);
         mover.Moved += (name, m) => { if (config.ShowToast) toast.ShowAt(name, m); };
         mover.Refused += reason => Balloon("動かせませんでした", reason);
+        arranger = new Arranger(config, mover);
+        arranger.Message += (name, m) => { if (config.ShowToast) toast.ShowAt(name, m); };
+        arranger.Warning += text => Balloon("窓割り", text);
+        panelItem.Click += (_, _) => TogglePanel();
+        aiItem.Click += (_, _) => Run(Shortcut.Named("ai")!, tracker.Last);
 
         startupItem.CheckOnClick = true;
         startupItem.Checked = StartupEnabled();
@@ -32,7 +42,7 @@ public sealed class TrayApp : ApplicationContext
 
         menu.Items.AddRange(new ToolStripItem[]
         {
-            moveItem,
+            panelItem, aiItem, presetItem, moveItem,
             new ToolStripSeparator(),
             new ToolStripMenuItem("設定…", null, (_, _) => ShowSettings()),
             startupItem,
@@ -40,8 +50,8 @@ public sealed class TrayApp : ApplicationContext
             new ToolStripMenuItem("最新版のページを開く", null, (_, _) => OpenUrl(ReleasePage)),
             new ToolStripMenuItem("終了", null, (_, _) => ExitThread()),
         });
-        FillMoveMenu();
-        menu.Opening += (_, _) => FillMoveMenu();
+        FillMenus();
+        menu.Opening += (_, _) => FillMenus();
 
         tray.Icon = LoadIcon();
         tray.Text = "窓割り";
@@ -49,7 +59,7 @@ public sealed class TrayApp : ApplicationContext
         tray.DoubleClick += (_, _) => ShowSettings();
         tray.Visible = true;
 
-        hotKeys.Pressed += s => mover.Run(s, Win32.GetForegroundWindow());
+        hotKeys.Pressed += s => Run(s, Win32.GetForegroundWindow());
         RegisterKeys();
         RegisterUrlScheme();
         Program.Listen(HandleLink);
@@ -67,6 +77,73 @@ public sealed class TrayApp : ApplicationContext
         Balloon("登録できないキーがあります", names + " は、ほかのアプリが使っています。トレイの「設定…」で変えられます。");
     }
 
+    /// ショートカット・メニュー・madowari:// の操作の振り分け
+    async void Run(Shortcut s, IntPtr window)
+    {
+        try
+        {
+            switch (s.Kind)
+            {
+                case ActionKind.Panel: TogglePanel(); break;
+                case ActionKind.Ai: await arranger.PairWithAi(Windows.Movable(window) ? window : tracker.Last); break;
+                case ActionKind.Preset: await arranger.ApplyPreset(s.Step); break;
+                default: mover.Run(s, window); break;
+            }
+        }
+        catch (Exception e) { Log.Write("操作でエラー: " + e); }
+    }
+
+    void TogglePanel()
+    {
+        if (panel is { IsDisposed: false }) { panel.Close(); return; }
+        panel = new PanelForm(config, arranger) { Icon = tray.Icon };
+        panel.Show();
+    }
+
+    void FillMenus()
+    {
+        string Key(string id) => config.ComboFor(Shortcut.Named(id)!)?.Label ?? "";
+        panelItem.ShortcutKeyDisplayString = Key("panel");
+        aiItem.Text = $"AI と並べる（{config.AiName}）";
+        aiItem.ShortcutKeyDisplayString = Key("ai");
+
+        presetItem.DropDownItems.Clear();
+        for (var i = 0; i < config.Presets.Count; i++)
+        {
+            var index = i;
+            presetItem.DropDownItems.Add(new ToolStripMenuItem(config.Presets[i].Name, null,
+                async (_, _) => await arranger.ApplyPreset(index))
+            {
+                ShortcutKeyDisplayString = i < 9 ? Key("preset" + (i + 1)) : "",
+            });
+        }
+        presetItem.DropDownItems.Add(new ToolStripSeparator());
+        presetItem.DropDownItems.Add(new ToolStripMenuItem("今の配置をプリセットに保存（マウスのある画面）", null, (_, _) => SaveCurrent()));
+        FillMoveMenu();
+    }
+
+    void SaveCurrent()
+    {
+        if (Arranger.Screen(ScreenTarget.Mouse) is not { } monitor) return;
+        var slots = arranger.Capture(monitor);
+        if (slots.Count == 0)
+        {
+            Balloon("保存できませんでした", "保存したい画面にマウスを置き、ウィンドウを並べてから、もう一度試してください。");
+            return;
+        }
+        var n = config.Presets.Count + 1;
+        var largest = Arranger.Screen(ScreenTarget.Largest);
+        config.Presets.Add(new Preset
+        {
+            Name = $"保存した配置 {n}", Slots = slots,
+            Screen = largest?.Area == monitor.Area ? ScreenTarget.Largest : ScreenTarget.Mouse,
+        });
+        config.Save();
+        var key = n <= 9 ? config.ComboFor(Shortcut.PresetKeys[n - 1])?.Label : null;
+        tray.ShowBalloonTip(5000, $"今の配置を保存しました（{slots.Count} 個のウィンドウ）",
+            (key is null ? "" : key + " で呼び出せます。") + "名前は「設定…」で変えられます。", ToolTipIcon.Info);
+    }
+
     /// メニューから動かすときの対象は、直前に前面だったウィンドウ（キーは設定を反映して表示する）
     void FillMoveMenu()
     {
@@ -74,7 +151,7 @@ public sealed class TrayApp : ApplicationContext
         foreach (var s in Shortcut.WindowKeys.Where(s => s.Ready))
         {
             var shortcut = s;
-            moveItem.DropDownItems.Add(new ToolStripMenuItem(s.Title, null, (_, _) => mover.Run(shortcut, tracker.Last))
+            moveItem.DropDownItems.Add(new ToolStripMenuItem(s.Title, null, (_, _) => Run(shortcut, tracker.Last))
             {
                 ShortcutKeyDisplayString = config.ComboFor(s)?.Label ?? "",
             });
@@ -91,18 +168,16 @@ public sealed class TrayApp : ApplicationContext
         var s = id is null ? null : Shortcut.Named(id);
         if (s is null) { Log.Write("知らない呼び出し: " + line); return; }
         if (!s.Ready) { Balloon("まだ使えません", $"「{s.Title}」は、次の版で作ります。"); return; }
+        if (s.Kind is ActionKind.Panel or ActionKind.Preset) { Run(s, IntPtr.Zero); return; }
         // 対象は、いま前面のウィンドウ。ボタンのアプリ（Macro Deck など）が前面なら、直前のウィンドウ
         var window = Win32.GetForegroundWindow();
         if (!Windows.Movable(window))
         {
             window = tracker.Last;
-            if (Windows.Movable(window)) Win32Foreground(window);
+            if (Windows.Movable(window)) Win32.SetForegroundWindow(window);
         }
-        mover.Run(s, window);
+        Run(s, window);
     }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetForegroundWindow")]
-    static extern bool Win32Foreground(IntPtr hwnd);
 
     /// madowari:// を、この exe に結びつける（現在のユーザーだけ。exe の場所が変わっても、起動のたびに直す）
     static void RegisterUrlScheme()
@@ -180,6 +255,7 @@ public sealed class TrayApp : ApplicationContext
         tracker.Dispose();
         toast.Dispose();
         settings?.Dispose();
+        panel?.Dispose();
         base.ExitThreadCore();
     }
 }

@@ -16,6 +16,7 @@ enum ClipShelfMain {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let store = ClipStore()
+    private lazy var snippets = SnippetStore(url: store.dir.appendingPathComponent("snippets.json"))
     private var watcher: PasteboardWatcher!
     private var paster: Paster!
     private var panel: PanelController!
@@ -53,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         store.load()
+        snippets.load()
         watcher = PasteboardWatcher(store: store)
         watcher.start()
         paster = Paster(store: store, watcher: watcher)
@@ -74,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self, Settings.syncAutoSend, self.sync.paired else { return }
             if Self.isSendable(item) { self.sync.send([item], quiet: true) }
         }
-        panel = PanelController(store: store, paster: paster, sync: sync, front: front) { [weak self] in self?.pairing.show() }
+        panel = PanelController(store: store, snippets: snippets, paster: paster, sync: sync, front: front) { [weak self] in self?.pairing.show() }
         setupStatusItem()
         sync.start()
 
@@ -168,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let open = NSMenuItem(title: "履歴を開く", action: #selector(openPanel), keyEquivalent: "x")
         open.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(open)
+        menu.addItem(NSMenuItem(title: "スニペットを開く", action: #selector(openSnippets), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(autoPasteItem)
         menu.addItem(pauseItem)
@@ -227,6 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openPanel() { panel.show() }
+    @objc private func openSnippets() { panel.show(kind: .snippet) }
 
     /// 容量の上限を変える。下げたときは、超えた分（ピン留め以外の古いもの）をすぐ消す
     @objc private func setStorageLimit(_ sender: NSMenuItem) {

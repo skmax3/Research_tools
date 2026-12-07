@@ -19,6 +19,7 @@ public static class Theme
     public static readonly Color Accent = Color.FromArgb(10, 132, 255);
 
     public static readonly Font Body = new("Yu Gothic UI", 10f);
+    public static readonly Font BodyBold = new("Yu Gothic UI", 10f, FontStyle.Bold);
     public static readonly Font Small = new("Yu Gothic UI", 8.5f);
     public static readonly Font SmallBold = new("Yu Gothic UI", 8.5f, FontStyle.Bold);
 
@@ -43,6 +44,7 @@ public static class Theme
         "link" => Color.FromArgb(175, 82, 222),
         "image" => Color.FromArgb(255, 149, 0),
         "video" => Color.FromArgb(255, 45, 85),
+        "snippet" => Color.FromArgb(40, 167, 69),
         _ => Color.FromArgb(10, 132, 255),
     };
 
@@ -51,6 +53,7 @@ public static class Theme
         "link" => "リンク",
         "image" => "画像",
         "video" => "動画",
+        "snippet" => "スニペット",
         _ => "テキスト",
     };
 
@@ -160,6 +163,8 @@ public sealed class CardStrip : Control
     }
 
     public IReadOnlyList<HistoryItem> Items => items;
+    /// 何もないときに出す文
+    public string EmptyText { get; set; } = "まだ何もありません。コピーすると、ここにたまります。";
     public HistoryItem? Current => CurrentIndex >= 0 && CurrentIndex < items.Count ? items[CurrentIndex] : null;
 
     public void SetItems(List<HistoryItem> list)
@@ -288,7 +293,7 @@ public sealed class CardStrip : Control
         g.Clear(Theme.Bg);
         if (items.Count == 0)
         {
-            TextRenderer.DrawText(g, "まだ何もありません。コピーすると、ここにたまります。", Theme.Body, ClientRectangle, Theme.Muted,
+            TextRenderer.DrawText(g, EmptyText, Theme.Body, ClientRectangle, Theme.Muted,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             return;
         }
@@ -343,7 +348,17 @@ public sealed class CardStrip : Control
 
         // 中身
         var content = new Rectangle(r.X + S(10), r.Y + S(40), r.Width - S(20), r.Height - S(70));
-        if (item.Kind == "text")
+        if (item.SnippetTitle is not null)
+        {
+            var head = new Rectangle(content.X, content.Y, content.Width, S(22));
+            TextRenderer.DrawText(g, item.SnippetTitle, Theme.BodyBold, head, Theme.Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            var rest = new Rectangle(content.X, content.Y + S(26), content.Width, content.Height - S(26));
+            var preview = item.Text.Length > 600 ? item.Text[..600] : item.Text;
+            TextRenderer.DrawText(g, preview, Theme.Body, rest, Theme.Muted,
+                TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.Left | TextFormatFlags.Top);
+        }
+        else if (item.Kind == "text")
         {
             var text = item.Text.Length > 600 ? item.Text[..600] : item.Text;
             TextRenderer.DrawText(g, text, Theme.Body, content, category == "link" ? Color.FromArgb(175, 82, 222) : Theme.Text,
@@ -386,7 +401,7 @@ public sealed class CardStrip : Control
             }
             if (item.Bytes > 0) meta.Add(SizeText(item.Bytes));
         }
-        meta.Add(Ago(item.Time));
+        if (item.SnippetTitle is null) meta.Add(Ago(item.Time));
         var footer = new Rectangle(r.X + S(10), r.Bottom - S(26), r.Width - S(70), S(20));
         TextRenderer.DrawText(g, string.Join("・", meta), Theme.Small, footer, Theme.Muted,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);

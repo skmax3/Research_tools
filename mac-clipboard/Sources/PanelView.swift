@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 色分けの種類
 enum ClipCategory: String, CaseIterable, Identifiable {
-    case text, link, image, video, file
+    case text, link, image, video, file, snippet
     var id: String { rawValue }
 
     var label: String {
@@ -13,6 +13,7 @@ enum ClipCategory: String, CaseIterable, Identifiable {
         case .image: return "画像"
         case .video: return "動画"
         case .file: return "ファイル"
+        case .snippet: return "スニペット"
         }
     }
 
@@ -23,6 +24,7 @@ enum ClipCategory: String, CaseIterable, Identifiable {
         case .image: return "photo"
         case .video: return "film"
         case .file: return "doc"
+        case .snippet: return "bookmark"
         }
     }
 
@@ -33,6 +35,7 @@ enum ClipCategory: String, CaseIterable, Identifiable {
         case .image: return .orange
         case .video: return .pink
         case .file: return .teal
+        case .snippet: return .green
         }
     }
 }
@@ -40,6 +43,12 @@ enum ClipCategory: String, CaseIterable, Identifiable {
 /// 並び順・絞り込み
 enum ClipFilter {
     static func apply(_ items: [ClipItem], state: PanelState, size: (ClipItem) -> Int64 = { _ in 0 }) -> [ClipItem] {
+        // スニペットの一覧は、名前と本文で探すだけ（アプリ・並べ替えは使わない）
+        if state.kind == .snippet {
+            let q = state.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if q.isEmpty { return items }
+            return items.filter { ($0.snippetTitle ?? "").lowercased().contains(q) || $0.text.lowercased().contains(q) }
+        }
         var list = items.filter { $0.pinned } + items.filter { !$0.pinned }
         if let k = state.kind { list = list.filter { $0.category == k } }
         if let a = state.app { list = list.filter { $0.appKey == a } }
@@ -96,16 +105,19 @@ enum AppIcons {
 
 struct PanelView: View {
     @ObservedObject var store: ClipStore
+    @ObservedObject var snippets: SnippetStore
     @ObservedObject var state: PanelState
     let actions: PanelActions
     @FocusState private var searchFocused: Bool
 
     var body: some View {
-        let items = ClipFilter.apply(store.items, state: state, size: store.cachedBytes(of:))
+        let inSnippets = state.kind == .snippet
+        let source = inSnippets ? snippets.sorted.map(ClipItem.init(snippet:)) : store.items
+        let items = ClipFilter.apply(source, state: state, size: store.cachedBytes(of:))
         VStack(alignment: .leading, spacing: 8) {
             header
             if items.isEmpty {
-                Text(store.items.isEmpty ? "まだ何もありません。⌘C でコピーすると、ここにたまります。" : "一致する項目はありません")
+                Text(!source.isEmpty ? "一致する項目はありません" : inSnippets ? "スニペットはまだありません。「新規」か ⌘N で作れます。" : "まだ何もありません。⌘C でコピーすると、ここにたまります。")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -134,11 +146,14 @@ struct PanelView: View {
                     state.kind = state.kind == c ? nil : c
                 }
             }
+            if state.kind == .snippet {
+                Chip(title: "新規", symbol: "plus", color: .green, on: false) { actions.newSnippet("") }
+            }
             Divider().frame(height: 18)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     Chip(title: "全アプリ", symbol: "square.grid.2x2", color: .gray, on: state.app == nil) { state.app = nil }
-                    ForEach(ClipFilter.apps(store.items).prefix(10)) { a in
+                    ForEach(ClipFilter.apps(state.kind == .snippet ? [] : store.items).prefix(10)) { a in
                         AppChip(entry: a, on: state.app == a.key) {
                             state.app = state.app == a.key ? nil : a.key
                         }
@@ -198,9 +213,19 @@ struct PanelView: View {
                                 Section {
                                     Button("iPhone に送る") { actions.sendToPhone([item]) }
                                 }
-                                Section {
-                                    Button(item.pinned ? "ピンを外す" : "ピン留め") { store.togglePin(item.id) }
-                                    Button("削除", role: .destructive) { store.delete(item.id) }
+                                if item.snippetTitle != nil {
+                                    Section {
+                                        Button("編集…") { actions.editSnippet(item.id) }
+                                        Button("削除…", role: .destructive) { actions.deleteSnippet(item.id) }
+                                    }
+                                } else {
+                                    Section {
+                                        if item.kind == .text {
+                                            Button("スニペットに登録…") { actions.newSnippet(item.text) }
+                                        }
+                                        Button(item.pinned ? "ピンを外す" : "ピン留め") { store.togglePin(item.id) }
+                                        Button("削除", role: .destructive) { store.delete(item.id) }
+                                    }
                                 }
                             }
                     }
@@ -227,6 +252,11 @@ struct PanelView: View {
                     .lineLimit(1)
                 Button("許可の設定を開く") { actions.openTrust() }
                     .buttonStyle(.borderedProminent)
+            } else if state.picked.isEmpty && state.kind == .snippet {
+                Text("ダブルクリック／Enter 貼り付け　⌘N 新規　⌘E 編集　⌘⌫ 削除（2回押して確定）　Space 複数選択　⌘I iPhone へ　Tab 種類　⌘1〜9　Esc")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.primary.opacity(0.75))
+                    .lineLimit(1)
             } else if state.picked.isEmpty && state.sortBySize {
                 Image(systemName: "externaldrive").foregroundStyle(.secondary)
                 Text("容量 \(sizeString(store.cachedTotalBytes())) ／ 上限 \(StoragePolicy.label(mb: Settings.maxStorageMB))　大きい順です。⌘クリック・Space・⇧← → で選んで、⌘⌫ で削除（2回押して確定）")
@@ -256,7 +286,7 @@ struct PanelView: View {
                     Label("まとめて1回で貼り付け　⇧Enter", systemImage: "square.stack")
                 }
                 Button {
-                    actions.sendToPhone(state.picked.compactMap { id in store.items.first { $0.id == id } })
+                    actions.sendToPhone(state.picked.compactMap(find))
                 } label: {
                     Label("iPhone に送る　⌘I", systemImage: "iphone")
                 }
@@ -275,8 +305,13 @@ struct PanelView: View {
         .frame(height: 28)
     }
 
+    /// 履歴かスニペットから、ID で探す
+    private func find(_ id: UUID) -> ClipItem? {
+        store.items.first { $0.id == id } ?? snippets.items.first { $0.id == id }.map(ClipItem.init(snippet:))
+    }
+
     private var pickedBytes: Int64 {
-        state.picked.compactMap { id in store.items.first { $0.id == id } }
+        state.picked.compactMap(find)
             .reduce(Int64(0)) { $0 + store.cachedBytes(of: $1) }
     }
 
@@ -430,6 +465,11 @@ struct CardView: View {
 
     @ViewBuilder private var content: some View {
         switch item.kind {
+        case .text where item.snippetTitle != nil:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(item.snippetTitle ?? "").font(.system(size: 14, weight: .bold)).lineLimit(1)
+                Text(item.text.prefix(600)).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(7)
+            }
         case .text:
             Text(item.text.prefix(600))
                 .font(.system(size: 13))
@@ -482,6 +522,7 @@ struct CardView: View {
     }
 
     private var footerText: String {
+        if item.snippetTitle != nil { return "\(item.text.count)文字" }
         // 直後は「0秒後」と表示されてしまうので、1分以内は「たった今」にする
         let now = Date()
         let when = now.timeIntervalSince(item.date) < 60

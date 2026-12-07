@@ -7,6 +7,7 @@ public sealed class PanelForm : Form
 
     readonly HistoryStore history;
     readonly Agent agent;
+    readonly SnippetStore snippets;
     readonly TextBox search = new();
     readonly ChipBar chips = new();
     readonly CardStrip strip;
@@ -20,10 +21,11 @@ public sealed class PanelForm : Form
     bool busy;
     bool confirmDelete;
 
-    public PanelForm(HistoryStore history, Agent agent)
+    public PanelForm(HistoryStore history, SnippetStore snippets, Agent agent)
     {
         this.history = history;
         this.agent = agent;
+        this.snippets = snippets;
         strip = new CardStrip(history);
 
         FormBorderStyle = FormBorderStyle.None;
@@ -61,6 +63,7 @@ public sealed class PanelForm : Form
         Controls.Add(search);
 
         history.Changed += () => { if (Visible) ApplyFilter(); };
+        snippets.Changed += () => { if (Visible) ApplyFilter(); };
         Deactivate += (_, _) => { if (!busy && Visible) Hide(); };
     }
 
@@ -103,6 +106,7 @@ public sealed class PanelForm : Form
     {
         if (chip.Tag is string tag)
         {
+            if (tag == "new") { EditSnippet(null, ""); return; }
             if (tag.StartsWith("kind:")) kindFilter = tag[5..];
             else if (tag.StartsWith("src:")) sourceFilter = sourceFilter == tag[4..] ? null : tag[4..];
         }
@@ -113,7 +117,7 @@ public sealed class PanelForm : Form
 
     void CycleKind()
     {
-        var order = new[] { "all", "text", "link", "image", "video" };
+        var order = new[] { "all", "text", "link", "image", "video", "snippet" };
         kindFilter = order[(Array.IndexOf(order, kindFilter) + 1) % order.Length];
         strip.ResetPosition();
         ApplyFilter();
@@ -122,13 +126,20 @@ public sealed class PanelForm : Form
     void ApplyFilter()
     {
         var q = search.Text.Trim();
-        var list = history.Items.AsEnumerable();
+        var inSnippets = kindFilter == "snippet";
+        var list = inSnippets ? snippets.Items.Select(AsItem) : history.Items.AsEnumerable();
         if (kindFilter != "all") list = list.Where(i => i.Category == kindFilter);
-        if (sourceFilter is not null) list = list.Where(i => i.Source == sourceFilter);
-        if (q.Length > 0) list = list.Where(i => i.Kind == "image" ? i.Source.Contains(q, StringComparison.CurrentCultureIgnoreCase)
+        if (sourceFilter is not null && !inSnippets) list = list.Where(i => i.Source == sourceFilter);
+        if (q.Length > 0 && inSnippets)
+            list = list.Where(i => i.SnippetTitle!.Contains(q, StringComparison.CurrentCultureIgnoreCase)
+                                   || i.Text.Contains(q, StringComparison.CurrentCultureIgnoreCase));
+        else if (q.Length > 0) list = list.Where(i => i.Kind == "image" ? i.Source.Contains(q, StringComparison.CurrentCultureIgnoreCase)
                                                                     : i.Text.Contains(q, StringComparison.CurrentCultureIgnoreCase));
         // ピン留めを先頭に
         var ordered = list.OrderByDescending(i => i.Pinned).ToList();
+        strip.EmptyText = inSnippets
+            ? "スニペットはまだありません。「＋ 新規」か Ctrl+N で作れます。"
+            : "まだ何もありません。コピーすると、ここにたまります。";
         strip.SetItems(ordered);
 
         var chipList = new List<ChipBar.Chip>
@@ -138,10 +149,12 @@ public sealed class PanelForm : Form
             new("リンク", Theme.CategoryColor("link"), kindFilter == "link", "kind:link"),
             new("画像", Theme.CategoryColor("image"), kindFilter == "image", "kind:image"),
             new("動画", Theme.CategoryColor("video"), kindFilter == "video", "kind:video"),
+            new("スニペット", Theme.CategoryColor("snippet"), inSnippets, "kind:snippet"),
         };
+        if (inSnippets) chipList.Add(new ChipBar.Chip("＋ 新規", Theme.CategoryColor("snippet"), false, "new"));
         var sources = history.Items.Where(i => i.Source.Length > 0).GroupBy(i => i.Source)
             .OrderByDescending(g => g.Count()).Take(6).Select(g => g.Key);
-        foreach (var s in sources)
+        foreach (var s in inSnippets ? Enumerable.Empty<string>() : sources)
             chipList.Add(new ChipBar.Chip(s, Color.FromArgb(120, 120, 128), sourceFilter == s, "src:" + s));
         chips.SetChips(chipList);
         UpdateHint();
@@ -151,12 +164,51 @@ public sealed class PanelForm : Form
     {
         if (confirmDelete)
         {
-            hint.Text = $"選んだ {strip.Picked.Count} 件を削除します。もう一度 Delete で実行、Esc でやめる";
+            hint.Text = $"選んだ {Math.Max(1, strip.Picked.Count)} 件を削除します。もう一度 Delete で実行、Esc でやめる";
+            return;
+        }
+        if (kindFilter == "snippet" && strip.Picked.Count == 0)
+        {
+            hint.Text = $"{strip.Items.Count} 件　Enter＝貼る　Ctrl+N＝新規　Ctrl+E＝編集　Delete＝削除　Space＝選ぶ（複数）　Esc＝閉じる";
             return;
         }
         hint.Text = strip.Picked.Count > 0
             ? $"{strip.Picked.Count} 件選択中。Enter＝順に貼る　Shift+Enter＝まとめて貼る　Ctrl+I＝ほかの端末へ送る　Delete＝削除"
             : $"{strip.Items.Count} 件　Enter＝貼る　Space＝選ぶ（複数）　Ctrl+1〜9＝番号で貼る　Ctrl+I＝ほかの端末へ送る　Ctrl+P＝ピン留め　Esc＝閉じる";
+    }
+
+    // ---- スニペット ----
+
+    static HistoryItem AsItem(Snippet s) => new() { Id = s.Id, Kind = "text", Text = s.Text, SnippetTitle = s.Title };
+
+    /// 新しく作る（existing が null）・直す。窓を閉じたら、スニペットの一覧に戻る
+    void EditSnippet(Guid? existing, string initialText)
+    {
+        var current = existing is { } id ? snippets.Items.FirstOrDefault(s => s.Id == id) : null;
+        var back = target;
+        busy = true;
+        Hide();
+        try
+        {
+            using var form = new SnippetForm(current is null ? "新しいスニペット" : "スニペットを編集",
+                current?.Title ?? "", current?.Text ?? initialText);
+            if (form.ShowDialog() == DialogResult.OK)
+            {
+                if (current is null) snippets.Add(form.SnippetTitle, form.SnippetText);
+                else snippets.Update(current.Id, form.SnippetTitle, form.SnippetText);
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Write("スニペットを保存できませんでした: " + e.Message);
+            MessageBox.Show("スニペットを保存できませんでした。\n" + e.Message, "クリップ棚");
+        }
+        finally
+        {
+            busy = false;
+        }
+        Toggle("snippet");
+        target = back;
     }
 
     // ---- 操作 ----
@@ -184,9 +236,20 @@ public sealed class PanelForm : Form
             menu.Items.Add("貼り付け", null, (_, _) => _ = PasteAsync(Targets(), false));
             menu.Items.Add("クリップボードに入れるだけ", null, (_, _) => { foreach (var i in Targets().Take(1)) agent.CopyItem(i); Hide(); });
             menu.Items.Add("ほかの端末へ送る", null, (_, _) => { agent.SendItems(Targets()); });
-            menu.Items.Add(item.Pinned ? "ピン留めを外す" : "ピン留め", null, (_, _) => { history.TogglePin(item.Id); });
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("削除", null, (_, _) => history.Delete(Targets().Select(i => i.Id)));
+            if (item.SnippetTitle is not null)
+            {
+                menu.Items.Add("編集…", null, (_, _) => EditSnippet(item.Id, ""));
+                menu.Items.Add(new ToolStripSeparator());
+                // 手で書いたものなので、右クリックからの削除も、確認してから
+                menu.Items.Add("削除", null, (_, _) => { confirmDelete = true; UpdateHint(); });
+            }
+            else
+            {
+                if (item.Kind == "text") menu.Items.Add("スニペットに登録…", null, (_, _) => EditSnippet(null, item.Text));
+                menu.Items.Add(item.Pinned ? "ピン留めを外す" : "ピン留め", null, (_, _) => { history.TogglePin(item.Id); });
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add("削除", null, (_, _) => history.Delete(Targets().Select(i => i.Id)));
+            }
             menu.Closed += (_, _) => { busy = false; };
             menu.Show(strip, at);
         }
@@ -232,18 +295,29 @@ public sealed class PanelForm : Form
                 {
                     var targets = Targets();
                     if (targets.Count == 0) return true;
-                    if (strip.Picked.Count > 1 && !confirmDelete)
+                    var isSnippet = kindFilter == "snippet";
+                    if ((isSnippet || strip.Picked.Count > 1) && !confirmDelete)
                     {
                         confirmDelete = true;
                         UpdateHint();
                         return true;
                     }
                     confirmDelete = false;
-                    history.Delete(targets.Select(i => i.Id));
+                    if (isSnippet) snippets.Delete(targets.Select(i => i.Id));
+                    else history.Delete(targets.Select(i => i.Id));
                     return true;
                 }
             case Keys.A when ctrl && searchEmpty:
                 strip.SelectAll();
+                return true;
+            case Keys.N when ctrl:
+                EditSnippet(null, "");
+                return true;
+            case Keys.E when ctrl:
+                if (strip.Current is { SnippetTitle: not null } edit) EditSnippet(edit.Id, "");
+                return true;
+            case Keys.S when ctrl:
+                if (strip.Current is { SnippetTitle: null, Kind: "text" } add) EditSnippet(null, add.Text);
                 return true;
             case Keys.P when ctrl:
                 if (strip.Current is { } p) history.TogglePin(p.Id);

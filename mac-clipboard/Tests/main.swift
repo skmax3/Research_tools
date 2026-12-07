@@ -332,7 +332,34 @@ check("URL: pause の不正な state は切り替え", link("clipshelf://pause?s
 check("URL: 許可が要るのは open 以外", [
     DeepLink.open(kind: nil), .paste(index: 1, kind: nil), .transform(type: "joinLines"), .send, .pause(.toggle),
 ].map { String($0.needsPermission) }.joined(separator: ","), "false,true,true,true,true")
-check("URL: kind の候補は ClipCategory と同じ並び", DeepLink.kinds.joined(separator: ","), "text,link,image,video,file")
+check("URL: kind の候補は ClipCategory と同じ並び", DeepLink.kinds.joined(separator: ","), "text,link,image,video,file,snippet")
+
+// スニペット（Snippets.swift）
+do {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("clipshelf-snip-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let file = dir.appendingPathComponent("snippets.json")
+    let store = SnippetStore(url: file)
+    store.load()
+    check("スニペット: 最初は空", String(store.items.count), "0")
+    let hello = store.add(title: "b あいさつ", text: "よろしくお願いします。")
+    store.add(title: "", text: "\n  最初の行が名前になる\n2行目")
+    store.add(title: "a 署名", text: "研究室\n名前")
+    let again = SnippetStore(url: file)
+    again.load()
+    check("スニペット: 保存して読み直せる", String(again.items.count), "3")
+    check("スニペット: 名前の順", again.sorted[0].title, "a 署名")
+    check("スニペット: 名前が空なら最初の行", String(again.items.contains { $0.title == "最初の行が名前になる" }), "true")
+    again.update(hello.id, title: "b 変更後", text: "新しい本文")
+    again.delete([again.sorted[0].id])
+    let third = SnippetStore(url: file)
+    third.load()
+    check("スニペット: 編集と削除が残る", (third.items.first { $0.id == hello.id }?.title ?? "") + "/\(third.items.count)", "b 変更後/2")
+    try? Data("こわれた中身".utf8).write(to: file)
+    let broken = SnippetStore(url: file)
+    broken.load()
+    check("スニペット: 壊れたファイルは別名で残す", String(broken.items.isEmpty && FileManager.default.fileExists(atPath: file.appendingPathExtension("broken").path)), "true")
+}
 
 if failed > 0 { print("\(failed) 件失敗"); exit(1) }
 print("すべて成功")

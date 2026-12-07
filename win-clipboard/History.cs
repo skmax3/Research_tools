@@ -29,12 +29,17 @@ public sealed class HistoryItem
     /// 動画のファイルの場所
     public string FilePath { get; set; } = "";
 
+    /// スニペットをパネルに出すときだけ入る名前（履歴には保存しない）
+    [JsonIgnore]
+    public string? SnippetTitle { get; set; }
+
     /// 色分けの種類: "text"（青）・"link"（紫）・"image"（橙）・"video"（ピンク）
     [JsonIgnore]
     public string Category
     {
         get
         {
+            if (SnippetTitle is not null) return "snippet";
             if (Kind == "image" || Kind == "video") return Kind;
             var t = Text.Trim();
             if (t.Length > 0 && !t.Contains('\n') && !t.Contains(' ') && Uri.TryCreate(t, UriKind.Absolute, out var u)

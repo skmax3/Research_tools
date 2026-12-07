@@ -12,6 +12,7 @@ public sealed class TrayApp : ApplicationContext
 
     readonly Config config = Config.Load();
     readonly HistoryStore history = new();
+    readonly SnippetStore snippets = new(Path.Combine(Config.Dir, "snippets.json"));
     readonly Agent agent;
     readonly PanelForm panel;
     readonly MessageWindow window = new();
@@ -29,13 +30,16 @@ public sealed class TrayApp : ApplicationContext
     {
         Theme.Refresh();
         history.Load();
+        try { snippets.Load(); }
+        catch (Exception e) { Log.Write("スニペットを読めませんでした: " + e.Message); }
         agent = new Agent(config, history, SynchronizationContext.Current ?? new SynchronizationContext());
-        panel = new PanelForm(history, agent);
+        panel = new PanelForm(history, snippets, agent);
         agent.Notify += (title, text) => tray.ShowBalloonTip(4000, title, text, ToolTipIcon.Info);
         agent.StateChanged += UpdateText;
 
         var open = new ToolStripMenuItem("履歴を開く（Alt+Shift+X）", null, (_, _) => panel.Toggle());
         var send = new ToolStripMenuItem("今のコピーを、ほかの端末へ送る（Ctrl+Alt+S）", null, (_, _) => agent.SendClipboardNow());
+        var snippet = new ToolStripMenuItem("スニペットを開く", null, (_, _) => panel.Toggle("snippet"));
         var pair = new ToolStripMenuItem("ペアリング…", null, (_, _) => ShowPairForm());
         var update = new ToolStripMenuItem("最新版にアップデート（自動で入れ替えて開き直す）", null, (_, _) => _ = UpdateAsync());
         var updatePage = new ToolStripMenuItem("最新版のページを開く", null, (_, _) => OpenUrl(ReleasePage));
@@ -60,7 +64,7 @@ public sealed class TrayApp : ApplicationContext
 
         menu.Items.AddRange(new ToolStripItem[]
         {
-            stateItem, new ToolStripSeparator(), open, send, recentItem, new ToolStripSeparator(),
+            stateItem, new ToolStripSeparator(), open, snippet, send, recentItem, new ToolStripSeparator(),
             autoSendItem, autoCopyItem, pauseItem, startupItem, urlItem, new ToolStripSeparator(), pair, update, updatePage, quit,
         });
         menu.Opening += (_, _) => RefreshMenu();
@@ -108,7 +112,9 @@ public sealed class TrayApp : ApplicationContext
             case "open": panel.Toggle(link.Kind); break;
             case "paste":
                 {
-                    var list = history.Items.Where(i => link.Kind is null || i.Category == link.Kind).ToList();
+                    var list = link.Kind == "snippet"
+                        ? snippets.Items.Select(s => new HistoryItem { Kind = "text", Text = s.Text }).ToList()
+                        : history.Items.Where(i => link.Kind is null || i.Category == link.Kind).ToList();
                     if (link.N <= list.Count) _ = agent.PasteAsync(new List<HistoryItem> { list[link.N - 1] }, false, Win32.Foreground());
                     break;
                 }

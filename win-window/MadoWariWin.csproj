@@ -9,7 +9,7 @@
     <AssemblyName>MadoWariWin</AssemblyName>
     <RootNamespace>MadoWariWin</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <AssemblyTitle>窓割り（Windows）</AssemblyTitle>
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

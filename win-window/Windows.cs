@@ -25,19 +25,46 @@ public sealed record Monitor(Box Area, double Scale)
 public static class Windows
 {
     /// 動かしてよいウィンドウか
-    public static bool Movable(IntPtr hwnd)
+    public static bool Movable(IntPtr hwnd) => Info(hwnd) is { } i && WindowRule.Movable(i);
+
+    /// ウィンドウの様子を読む（自分の窓は null）
+    static WindowInfo? Info(IntPtr hwnd)
     {
-        if (hwnd == IntPtr.Zero || !Win32.IsWindow(hwnd)) return false;
+        if (hwnd == IntPtr.Zero || !Win32.IsWindow(hwnd)) return null;
         Win32.GetWindowThreadProcessId(hwnd, out var pid);
-        if (pid == Environment.ProcessId) return false;
+        if (pid == Environment.ProcessId) return null;
         var cls = new StringBuilder(256);
         Win32.GetClassName(hwnd, cls, cls.Capacity);
         var title = new StringBuilder(512);
         Win32.GetWindowText(hwnd, title, title.Capacity);
         var cloaked = Win32.DwmGetWindowAttribute(hwnd, Win32.DWMWA_CLOAKED, out int c, sizeof(int)) == 0 && c != 0;
-        var tool = (Win32.GetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE).ToInt64() & Win32.WS_EX_TOOLWINDOW) != 0;
-        return WindowRule.Movable(new WindowInfo(cls.ToString(), title.ToString(), ProcessName(pid),
-            Win32.IsWindowVisible(hwnd), Win32.IsIconic(hwnd), cloaked, tool));
+        var ex = Win32.GetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE).ToInt64();
+        var tool = (ex & Win32.WS_EX_TOOLWINDOW) != 0;
+        var overlay = (ex & Win32.WS_EX_NOACTIVATE) != 0 && (ex & Win32.WS_EX_APPWINDOW) == 0;
+        return new WindowInfo(cls.ToString(), title.ToString(), ProcessName(pid),
+            Win32.IsWindowVisible(hwnd), Win32.IsIconic(hwnd), cloaked, tool, overlay);
+    }
+
+    /// 開いているウィンドウ（手前から順）。最小化中と、別のワークスペースのものも、印を付けて入れる
+    public static List<OpenWindow> List()
+    {
+        var list = new List<OpenWindow>();
+        Win32.EnumWindows((hwnd, _) =>
+        {
+            if (Info(hwnd) is { } i && WindowRule.Movable(i with { Minimized = false, Cloaked = false }))
+                list.Add(new OpenWindow(hwnd.ToInt64(), i.ProcessName + ".exe", i.Title, i.Minimized, i.Cloaked));
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
+    /// ウィンドウを手前に重ねる（操作の対象は変えない）
+    public static void Raise(IntPtr hwnd)
+    {
+        if ((Win32.GetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE).ToInt64() & Win32.WS_EX_TOPMOST) != 0) return;
+        const uint flags = Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE;
+        Win32.SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, flags);  // いったん最前面にして
+        Win32.SetWindowPos(hwnd, new IntPtr(-2), 0, 0, 0, 0, flags);  // すぐ普通に戻す
     }
 
     static string ProcessName(uint pid)

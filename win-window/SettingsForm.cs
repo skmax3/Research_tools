@@ -1,4 +1,4 @@
-// 設定の窓：キーの変更・すき間・場所の名前の表示
+// 設定の窓：キー・並べ方と AI・配置プリセット（キー以外のページは SettingsPages.cs）
 namespace MadoWariWin;
 
 public sealed class SettingsForm : Form
@@ -19,7 +19,7 @@ public sealed class SettingsForm : Form
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(620, 560);
+        ClientSize = new Size(680, 600);
         MinimizeBox = false;
 
         list.Columns.Add("できること", 420);
@@ -31,25 +31,24 @@ public sealed class SettingsForm : Form
         buttons.Controls.Add(MakeButton("使わない", () => SetKey(null)));
         buttons.Controls.Add(MakeButton("初期のキーに戻す", ResetKey));
 
-        var options = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
-        options.Controls.Add(MakeLabel("ウィンドウの間のすき間"));
-        options.Controls.Add(MakeNumber(config.Gap, v => config.Gap = v));
-        options.Controls.Add(MakeLabel("画面の端の余白"));
-        options.Controls.Add(MakeNumber(config.EdgeGap, v => config.EdgeGap = v));
-        var toast = new CheckBox { Text = "場所の名前を一瞬表示", Checked = config.ShowToast, AutoSize = true, Margin = new Padding(12, 5, 3, 3) };
-        toast.CheckedChanged += (_, _) => { config.ShowToast = toast.Checked; config.Save(); };
-        options.Controls.Add(toast);
-
         var top = new Label
         {
             Dock = DockStyle.Top, AutoSize = false, Height = 28, TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(6, 0, 0, 0), Text = "行をダブルクリックすると、キーを変えられます。",
         };
 
-        Controls.Add(list);
-        Controls.Add(top);
-        Controls.Add(buttons);
-        Controls.Add(options);
+        var keys = new TabPage("キー");
+        keys.Controls.Add(list);
+        keys.Controls.Add(top);
+        keys.Controls.Add(buttons);
+        var presets = new PresetPage(config);
+        var tabs = new TabControl { Dock = DockStyle.Fill };
+        tabs.TabPages.Add(keys);
+        tabs.TabPages.Add(new LayoutPage(config));
+        tabs.TabPages.Add(presets);
+        // キーを変えたあとや、配置パネルで保存したあとも、最新の内容にする
+        tabs.SelectedIndexChanged += (_, _) => { if (tabs.SelectedTab == presets) presets.Fill(0); };
+        Controls.Add(tabs);
         Fill();
         ResumeLayout(false);
         PerformLayout();
@@ -71,15 +70,6 @@ public sealed class SettingsForm : Form
         var b = new Button { Text = text, AutoSize = true };
         b.Click += (_, _) => click();
         return b;
-    }
-
-    static Label MakeLabel(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(6, 6, 0, 0) };
-
-    NumericUpDown MakeNumber(int value, Action<int> set)
-    {
-        var n = new NumericUpDown { Minimum = 0, Maximum = 40, Value = Math.Clamp(value, 0, 40), Width = 55 };
-        n.ValueChanged += (_, _) => { set((int)n.Value); config.Save(); };
-        return n;
     }
 
     void Fill()

@@ -17,6 +17,7 @@
     <Compile Include="..\win-window\Shortcuts.cs" Link="Shortcuts.cs" />
     <Compile Include="..\win-window\MadoWariUrl.cs" Link="MadoWariUrl.cs" />
     <Compile Include="..\win-window\WindowRule.cs" Link="WindowRule.cs" />
+    <Compile Include="..\win-window\Plan.cs" Link="Plan.cs" />
   </ItemGroup>
 
 </Project>

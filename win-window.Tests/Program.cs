@@ -261,12 +261,70 @@ Check("整理 最低 1 個は残す", TidyRule.ToHide(new[] { "A", "B" }, new Ha
     Check("動かさない クローク", !WindowRule.Movable(normal with { Cloaked = true }));
     Check("動かさない 見えない", !WindowRule.Movable(normal with { Visible = false }));
     Check("動かさない ツール窓", !WindowRule.Movable(normal with { ToolWindow = true }));
+    Check("動かさない 重ね表示", !WindowRule.Movable(normal with { Overlay = true }));
     Check("動かさない 題名なし", !WindowRule.Movable(normal with { Title = "" }));
     Check("動かさない デスクトップ", !WindowRule.Movable(normal with { ClassName = "Progman" }));
     Check("動かさない Rainmeter", !WindowRule.Movable(normal with { ClassName = "RainmeterMeterWindow" })
         && !WindowRule.Movable(normal with { ProcessName = "Rainmeter" }));
     Check("動かさない Macro Deck", !WindowRule.Movable(normal with { ProcessName = "MacroDeck", Title = "Macro Deck" }));
     Check("動かす 題名に Macro Deck があるだけ", WindowRule.Movable(normal with { Title = "Macro Deck - Google Chrome" }));
+}
+
+// まとめて並べるときの割り当て
+{
+    OpenWindow[] open =
+    {
+        new(1, "chrome.exe", "A"), new(2, "claude.exe", "Claude", Minimized: true), new(3, "chrome.exe", "B"),
+        new(4, "WINWORD.EXE", "報告書", Hidden: true), new(5, "explorer.exe", "資料", Minimized: true),
+    };
+    var preset = new Preset { Slots = new()
+    {
+        new(KnownApp.Claude, NamedZone.LeftThird, launch: true),
+        new(KnownApp.Chrome, NamedZone.CenterThird),
+        new(KnownApp.Chrome, NamedZone.RightThird),
+        new(KnownApp.Word, NamedZone.RightThirdTop, launch: true),
+        new(KnownApp.Chrome, NamedZone.RightThirdBottom),
+    } };
+    var plan = Planner.ForPreset(preset, open);
+    Check("割り当て 最小化の窓も使う", plan.Items[0].Window == 2);
+    Check("割り当て 同じアプリは手前から", plan.Items[1].Window == 1 && plan.Items[2].Window == 3);
+    Check("割り当て 別のワークスペースは起動しない", plan.Missing.SequenceEqual(new[] { "Word" }));
+    Check("割り当て 足りない分は飛ばす", plan.Items.Count == 3);
+    var none = Planner.ForPreset(preset, Array.Empty<OpenWindow>());
+    Check("割り当て なければ起動", none.Items.Count == 2 && none.Items.All(i => i.Window is null && i.Slot.Launch));
+    Check("割り当て 見えている窓を優先", Planner.Pick("chrome.exe",
+        new OpenWindow[] { new(7, "chrome.exe", "x", Minimized: true), new(8, "CHROME.EXE", "y") }, new HashSet<long>())?.Id == 8);
+
+    var fills = Planner.FillTemplate(3, Array.Empty<SlotFill>(), open);
+    Check("パネル 手前から入れる（最小化・見えない窓は除く）", fills[0].Window == 1 && fills[1].Window == 3 && fills[2].IsEmpty);
+    var carried = Planner.FillTemplate(2, new[] { SlotFill.Empty, new SlotFill(3) }, open);
+    Check("パネル 引き継ぐ", carried[0].Window == 3 && carried[1].Window == 1);
+    Planner.Assign(carried, 1, 0);
+    Check("パネル 入れ替え", carried[0].Window == 1 && carried[1].Window == 3);
+    Planner.Assign(carried, 5, 9);
+    Check("パネル 範囲外は何もしない", carried[0].Window == 1 && carried[1].Window == 3);
+    var pf = Planner.FillPreset(preset, Array.Empty<OpenWindow>());
+    Check("パネル プリセットは起動して並べる", pf[0].App == "claude.exe" && pf[0].Window is null && pf[1].IsEmpty);
+
+    // 並び直し：3 列の真ん中が狭くできない
+    var three = new[] { NamedZone.LeftThird.Zone(), NamedZone.CenterThird.Zone(), NamedZone.RightThird.Zone() };
+    var wide = new Box(0, 0, 1500, 1000);
+    var target = three.Select(z => Geometry.Frame(z, wide, 0)).ToList();
+    var actual = new List<Box> { target[0], target[1] with { Width = 700 }, target[2] };
+    var minW = new double[3];
+    var minH = new double[3];
+    Check("並び直し 大きく残ったら true", Planner.Grow(three, target, actual, wide, minW, minH));
+    var fitted = Fit.Refit(three, minW, minH).Select(z => Geometry.Frame(z, wide, 0)).ToList();
+    Check("並び直し 重ならない", fitted[1].Width >= 699 && fitted[0].MaxX <= fitted[1].X + 1 && fitted[1].MaxX <= fitted[2].X + 1
+        && Math.Abs(fitted[2].MaxX - 1500) <= 1, fitted[1]);
+    Check("並び直し 足りていれば false", !Planner.Grow(three, target, target, wide, new double[3], new double[3]));
+
+    // 今の配置の保存：下に隠れた窓は入れない
+    var f = new Box(0, 0, 1000, 800);
+    Check("見える 何もかぶっていない", Planner.MostlyVisible(f, Array.Empty<Box>()));
+    Check("見える 少しかぶる", Planner.MostlyVisible(f, new[] { new Box(0, 0, 300, 800) }));
+    Check("隠れた 全部かぶる", !Planner.MostlyVisible(f, new[] { new Box(0, 0, 1000, 800) }));
+    Check("隠れた 2 つで大半", !Planner.MostlyVisible(f, new[] { new Box(0, 0, 400, 800), new Box(600, 0, 400, 800) }));
 }
 
 Console.WriteLine(failed == 0 ? "\nすべて成功" : $"\n{failed} 件失敗");

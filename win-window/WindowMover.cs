@@ -29,10 +29,13 @@ public sealed class WindowMover
         }
     }
 
+    /// まとめて並べる前に呼ぶ（続けて押したときの切り替えを忘れる）
+    public void ForgetLast() => lastSnap = null;
+
     static void Beep() => System.Media.SystemSounds.Beep.Play();
 
     /// 場所 z に置くときの枠（すき間は、画面の拡大率に合わせる）
-    Box FrameFor(Zone z, Monitor m) => Geometry.Frame(z, m.Area, config.Gap * m.Scale, config.EdgeGap * m.Scale);
+    public Box FrameFor(Zone z, Monitor m) => Geometry.Frame(z, m.Area, config.Gap * m.Scale, config.EdgeGap * m.Scale);
 
     /// いまの枠と、いちばん多く重なっている画面
     static (Box Frame, List<Monitor> All, int Index)? Locate(IntPtr w)
@@ -43,7 +46,7 @@ public sealed class WindowMover
     }
 
     /// 記録を残してから動かす
-    bool Move(IntPtr w, Box current, Box target)
+    public bool Move(IntPtr w, Box current, Box target)
     {
         var maximized = Win32.IsZoomed(w);
         var result = Windows.SetVisibleFrame(w, target);
@@ -83,7 +86,7 @@ public sealed class WindowMover
     }
 
     /// アプリの最小サイズのせいで画面からはみ出したら、内側へずらす
-    static void KeepInside(IntPtr w, Box area)
+    public static void KeepInside(IntPtr w, Box area)
     {
         if (Windows.VisibleFrame(w) is not { } f) return;
         var inside = Geometry.KeepInside(f, area);

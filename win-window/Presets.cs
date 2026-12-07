@@ -46,23 +46,23 @@ public sealed record Preset
     /// プリセットにないアプリを片づける（集中したいとき）
     public bool HideOthers { get; init; }
 
-    /// 初めて起動したときのプリセット
+    /// 初めて起動したときのプリセット（この PC に入っているアプリだけを使う）
     public static List<Preset> Defaults() => new()
     {
-        new() { Name = "AI ＋ 論文・レポート執筆 ＋ PDF", Slots = new() {
+        new() { Name = "AI ＋ レポート執筆 ＋ 資料", Slots = new() {
             new(KnownApp.Claude, NamedZone.LeftThird, launch: true),
             new(KnownApp.Word, NamedZone.CenterThird),
-            new(KnownApp.Acrobat, NamedZone.RightThird) } },
-        new() { Name = "AI ＋ コード（Python・MATLAB など）", Slots = new() {
+            new(KnownApp.Chrome, NamedZone.RightThird) } },
+        new() { Name = "AI ＋ 調べもの", Slots = new() {
             new(KnownApp.Claude, NamedZone.LeftThird, launch: true),
-            new(KnownApp.VsCode, NamedZone.RightTwoThirds) } },
-        new() { Name = "AI ＋ 調べもの（6 分割）", Slots = new() {
+            new(KnownApp.Chrome, NamedZone.RightTwoThirds) } },
+        new() { Name = "AI ＋ 調べもの（4 つ）", Slots = new() {
             new(KnownApp.Claude, NamedZone.LeftThird, launch: true),
             new(KnownApp.Chrome, NamedZone.CenterThird),
-            new(KnownApp.Acrobat, NamedZone.RightThirdTop),
+            new(KnownApp.Word, NamedZone.RightThirdTop),
             new(KnownApp.Explorer, NamedZone.RightThirdBottom) } },
         new() { Name = "資料を読みながら AI に聞く", Slots = new() {
-            new(KnownApp.Acrobat, NamedZone.LeftTwoThirds),
+            new(KnownApp.Chrome, NamedZone.LeftTwoThirds),
             new(KnownApp.Claude, NamedZone.RightThird, launch: true) } },
     };
 
@@ -80,9 +80,7 @@ public sealed record KnownApp(string Exe, string Name)
     public static readonly KnownApp Claude = new("claude.exe", "Claude");
     public static readonly KnownApp Chrome = new("chrome.exe", "Google Chrome");
     public static readonly KnownApp Word = new("WINWORD.EXE", "Word");
-    public static readonly KnownApp Acrobat = new("Acrobat.exe", "Acrobat");
     public static readonly KnownApp Explorer = new("explorer.exe", "エクスプローラー");
-    public static readonly KnownApp VsCode = new("Code.exe", "Visual Studio Code");
 }
 
 /// 「AI と並べる」で使う場所の計算

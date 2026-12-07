@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MadoWariWin.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <!-- 画面を持たない部分（場所の計算・キー・URL など）だけを、そのまま取り込んで確かめる -->
+  <ItemGroup>
+    <Compile Include="..\win-window\Geometry.cs" Link="Geometry.cs" />
+    <Compile Include="..\win-window\Presets.cs" Link="Presets.cs" />
+    <Compile Include="..\win-window\Layouts.cs" Link="Layouts.cs" />
+    <Compile Include="..\win-window\KeyCombo.cs" Link="KeyCombo.cs" />
+    <Compile Include="..\win-window\Shortcuts.cs" Link="Shortcuts.cs" />
+    <Compile Include="..\win-window\MadoWariUrl.cs" Link="MadoWariUrl.cs" />
+    <Compile Include="..\win-window\WindowRule.cs" Link="WindowRule.cs" />
+  </ItemGroup>
+
+</Project>

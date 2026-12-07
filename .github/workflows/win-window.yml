@@ -1,0 +1,58 @@
+# Windows 版窓割り（win-window/）を GitHub の Windows 環境でテスト・ビルドする。
+# main に入ると、1つの exe にまとめて、リリース「madowari-win-latest」に置く（ダウンロードして使う）。
+name: win-window
+
+on:
+  push:
+    paths:
+      - 'win-window/**'
+      - 'win-window.Tests/**'
+      - '.github/workflows/win-window.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: win-window-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: テスト（場所の計算・キー・URL）
+        run: dotnet run --project win-window.Tests -c Release
+
+      - name: ビルド（1つの exe にまとめる）
+        run: >
+          dotnet publish win-window/MadoWariWin.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -o out
+
+      - name: zip にする
+        shell: pwsh
+        run: |
+          Get-ChildItem out | Format-Table Name, Length
+          Compress-Archive -Path out/MadoWariWin.exe -DestinationPath MadoWariWin.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MadoWariWin
+          path: MadoWariWin.zip
+
+      - name: 最新版として公開（main のみ）
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete madowari-win-latest --yes --cleanup-tag 2>&1 | Out-Null
+          $global:LASTEXITCODE = 0
+          gh release create madowari-win-latest MadoWariWin.zip --target ${{ github.sha }} --title "窓割り（Windows）最新版" --notes "main の最新のビルドです。zip を展開して MadoWariWin.exe を開きます。使い方は win-window/README.md を参照。"

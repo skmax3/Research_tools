@@ -1,11 +1,11 @@
 namespace ClipShelfWin;
 
 /// clipshelf:// の呼び出し（Logi Options+ など、ほかのアプリ・ボタンから使う。Mac 版と同じ書き方）
-/// open[?kind=text|link|image|video] / paste[?n=1〜9&kind=…] / send / pause[?state=on|off] / update
+/// open[?kind=text|link|image|video|snippet] / paste[?n=1〜9&kind=…] / send / pause[?state=on|off] / update
 public sealed record DeepLink(string Action, string? Kind, int N, string? State)
 {
     static readonly string[] Actions = { "open", "paste", "send", "pause", "update" };
-    static readonly string[] Kinds = { "text", "link", "image", "video" };
+    static readonly string[] Kinds = { "text", "link", "image", "video", "snippet" };
 
     /// 貼る・送る・止める・更新は、メニューで許可したときだけ動かす（open はパネルを開くだけなので、いつでも）
     public bool NeedsPermission => Action != "open";

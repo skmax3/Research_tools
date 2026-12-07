@@ -188,6 +188,40 @@ Check("知らない操作は拒否", (DeepLink.Parse("clipshelf://format") is nu
 Check("別のスキームは拒否", (DeepLink.Parse("https://example.com") is null).ToString(), "True");
 Check("知らない kind は無視", DeepLink.Parse("clipshelf://open?kind=zzz")?.Kind ?? "なし", "なし");
 
+// ---- スニペット ----
+{
+    var root = Path.Combine(Path.GetTempPath(), "clipshelf-snip-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var file = Path.Combine(root, "snippets.json");
+        var store = new SnippetStore(file);
+        store.Load();
+        Check("最初は空", store.Items.Count.ToString(), "0");
+        var hello = store.Add("b あいさつ", "よろしくお願いします。");
+        store.Add("", "\n  最初の行が名前になる\n2行目");
+        store.Add("a 署名", "研究室\n名前");
+        var again = new SnippetStore(file);
+        again.Load();
+        Check("保存して読み直せる", again.Items.Count.ToString(), "3");
+        Check("名前の順に並ぶ", again.Items[0].Title, "a 署名");
+        Check("名前が空なら最初の行", again.Items.Any(s => s.Title == "最初の行が名前になる").ToString(), "True");
+        again.Update(hello.Id, "b 変更後", "新しい本文");
+        again.Delete(new[] { again.Items[0].Id });
+        var third = new SnippetStore(file);
+        third.Load();
+        Check("編集と削除が残る", string.Join(",", third.Items.Where(s => s.Id == hello.Id).Select(s => s.Title + "=" + s.Text)) + "/" + third.Items.Count, "b 変更後=新しい本文/2");
+        File.WriteAllText(file, "こわれた中身");
+        var broken = new SnippetStore(file);
+        broken.Load();
+        Check("壊れたファイルは別名で残す", (broken.Items.Count == 0 && File.Exists(file + ".broken")).ToString(), "True");
+        Check("kind=snippet を読める", DeepLink.Parse("clipshelf://open?kind=snippet")?.Kind ?? "", "snippet");
+    }
+    finally
+    {
+        if (Directory.Exists(root)) Directory.Delete(root, true);
+    }
+}
+
 if (failed > 0)
 {
     Console.WriteLine($"{failed} 件失敗");

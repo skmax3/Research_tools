@@ -27,7 +27,11 @@ final class PanelState: ObservableObject {
     }
     /// 種類で絞り込み（nil ならすべて）
     @Published var kind: ClipCategory? {
-        didSet { if kind != oldValue { selected = 0 } }
+        didSet {
+            if kind != oldValue { selected = 0 }
+            // 履歴とスニペットを行き来するときは、選択とアプリの絞り込みを持ち越さない
+            if (kind == .snippet) != (oldValue == .snippet) { picked = []; app = nil }
+        }
     }
     /// アプリで絞り込み（ClipItem.appKey。nil ならすべて）
     @Published var app: String? {
@@ -56,11 +60,25 @@ struct PanelActions {
     var openTrust: () -> Void
     var sendToPhone: ([ClipItem]) -> Void
     var deletePicked: () -> Void
+    var newSnippet: (_ text: String) -> Void
+    var editSnippet: (UUID) -> Void
+    var deleteSnippet: (UUID) -> Void
+}
+
+extension ClipItem {
+    /// スニペットを、パネルのカードとして扱う
+    init(snippet: Snippet) {
+        self.init(kind: .text)
+        id = snippet.id
+        text = snippet.text
+        snippetTitle = snippet.title
+    }
 }
 
 /// 画面の下からせり上がる履歴パネル
 final class PanelController: NSObject, NSWindowDelegate {
     private let store: ClipStore
+    private let snippets: SnippetStore
     private let paster: Paster
     private let sync: SyncManager
     private let front: FrontAppTracker
@@ -71,8 +89,9 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let panelHeight: CGFloat = 364
     private var askedTrust = false
 
-    init(store: ClipStore, paster: Paster, sync: SyncManager, front: FrontAppTracker, onNeedPairing: @escaping () -> Void) {
+    init(store: ClipStore, snippets: SnippetStore, paster: Paster, sync: SyncManager, front: FrontAppTracker, onNeedPairing: @escaping () -> Void) {
         self.store = store
+        self.snippets = snippets
         self.paster = paster
         self.sync = sync
         self.front = front
@@ -113,9 +132,15 @@ final class PanelController: NSObject, NSWindowDelegate {
                 }
             },
             sendToPhone: { [weak self] items in self?.sendToPhone(items) },
-            deletePicked: { [weak self] in self?.requestDeletePicked() }
+            deletePicked: { [weak self] in self?.requestDeletePicked() },
+            newSnippet: { [weak self] text in self?.editSnippet(nil, text: text) },
+            editSnippet: { [weak self] id in self?.editSnippet(id, text: "") },
+            deleteSnippet: { [weak self] id in
+                self?.state.picked = [id]
+                self?.requestDeletePicked()
+            }
         )
-        let host = NSHostingView(rootView: PanelView(store: store, state: state, actions: actions))
+        let host = NSHostingView(rootView: PanelView(store: store, snippets: snippets, state: state, actions: actions))
         host.frame = effect.bounds
         host.autoresizingMask = [.width, .height]
         effect.addSubview(host)
@@ -168,7 +193,9 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     /// URL（clipshelf://paste）から: 履歴の新しいほうから index 番目（種類を指定したら、その種類の中で）を、今のアプリに貼る。なければ false
     func pasteFromHistory(index: Int, kind: ClipCategory?) -> Bool {
-        let list = store.items.filter { kind == nil || $0.category == kind }
+        let list = kind == .snippet
+            ? snippets.sorted.map(ClipItem.init(snippet:))
+            : store.items.filter { kind == nil || $0.category == kind }
         guard list.indices.contains(index - 1) else { return false }
         pasteOne(list[index - 1], plain: false)
         return true
@@ -200,7 +227,32 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     // MARK: - 貼り付け
 
-    private var currentItems: [ClipItem] { ClipFilter.apply(store.items, state: state, size: store.cachedBytes(of:)) }
+    private var currentItems: [ClipItem] {
+        let source = state.kind == .snippet ? snippets.sorted.map(ClipItem.init(snippet:)) : store.items
+        return ClipFilter.apply(source, state: state, size: store.cachedBytes(of:))
+    }
+
+    /// 履歴かスニペットから、ID で探す
+    private func find(_ id: UUID) -> ClipItem? {
+        store.items.first { $0.id == id } ?? snippets.items.first { $0.id == id }.map(ClipItem.init(snippet:))
+    }
+
+    /// スニペットを新しく作る（id が nil）・直す。窓を閉じたら、スニペットの一覧に戻る
+    private func editSnippet(_ id: UUID?, text: String) {
+        let current = id.flatMap { i in snippets.items.first { $0.id == i } }
+        hide { [weak self] in
+            guard let self else { return }
+            if let result = SnippetEditor.run(heading: current == nil ? "新しいスニペット" : "スニペットを編集",
+                                              title: current?.title ?? "", text: current?.text ?? text) {
+                if let current {
+                    self.snippets.update(current.id, title: result.title, text: result.text)
+                } else {
+                    self.snippets.add(title: result.title, text: result.text)
+                }
+            }
+            self.show(kind: .snippet)
+        }
+    }
 
     private var deleteToken = 0
 
@@ -211,6 +263,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             let ids = Set(state.picked)
             state.picked = []
             store.delete(ids: ids)
+            snippets.delete(ids)
             state.selected = min(state.selected, max(0, currentItems.count - 1))
             return
         }
@@ -303,7 +356,7 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     /// 複数選択した項目を貼る。together=true なら1回にまとめる（種類が混ざっていたら順番に）
     private func pastePicked(together: Bool) {
-        let list = state.picked.compactMap { id in store.items.first { $0.id == id } }
+        let list = state.picked.compactMap(find)
         guard !list.isEmpty else { return }
         state.picked = []
         if list.count == 1 { pasteOne(list[0], plain: false); return }
@@ -387,7 +440,18 @@ final class PanelController: NSObject, NSWindowDelegate {
         case 0 where cmd:  // ⌘A: 表示中をすべて選択
             state.picked = items.map(\.id)
             return true
+        case 45 where cmd:  // ⌘N 新しいスニペット
+            editSnippet(nil, text: "")
+            return true
+        case 14 where cmd:  // ⌘E スニペットを編集
+            if let cur, cur.snippetTitle != nil { editSnippet(cur.id, text: "") }
+            return true
+        case 1 where cmd:  // ⌘S 履歴のテキストをスニペットに登録
+            if let cur, cur.snippetTitle == nil, cur.kind == .text { editSnippet(nil, text: cur.text) }
+            return true
         case 51 where cmd:  // ⌘⌫ 削除（複数選択中は、選んだもの全部。2回押して確定）
+            // スニペットは手で書いたものなので、1件でも確認してから消す
+            if state.picked.isEmpty, let cur, cur.snippetTitle != nil { state.picked = [cur.id] }
             if !state.picked.isEmpty {
                 requestDeletePicked()
             } else if let cur {
@@ -402,7 +466,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         case 34 where cmd:  // ⌘I iPhone へ送る（複数選択中は選んだものを全部）
             let list = state.picked.isEmpty
                 ? (cur.map { [$0] } ?? [])
-                : state.picked.compactMap { id in store.items.first { $0.id == id } }
+                : state.picked.compactMap(find)
             sendToPhone(list)
             return true
         case 35 where cmd:  // ⌘P ピン留め

@@ -28,6 +28,8 @@ struct ClipItem: Codable, Identifiable, Equatable {
     var pinned = false
     /// 動画の長さ（秒）
     var duration: Double = 0
+    /// スニペットをパネルに出すときだけ入る名前（履歴には保存しない）
+    var snippetTitle: String? = nil
 }
 
 /// 古い版で保存した index.json（項目が足りない）も読めるようにする
@@ -51,6 +53,7 @@ extension ClipItem {
 
     /// 色分けの種類（テキストのうち URL だけのものは「リンク」）
     var category: ClipCategory {
+        if snippetTitle != nil { return .snippet }
         switch kind {
         case .image: return .image
         case .files:

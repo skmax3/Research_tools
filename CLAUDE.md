@@ -22,6 +22,7 @@ FWR（羽ばたきロータ機）研究用の小さなWebツール集。GitHub P
   `manifest.webmanifest` / `sw.js`（ネットワーク優先・オフライン時キャッシュ）/ `icon-192.png` `icon-512.png` `apple-touch-icon.png` を置く。`photo-memo/` を雛形にする。
 - 新しいツールを追加したら、ルートの `index.html` の一覧と `README.md` の表に1行追加する。
 - 研究データ（実験結果・写真・未発表の図）はリポジトリに入れない。ツールはデータを外部送信しない。
+  - 例外（ユーザー許可済み・2026-12-08）: 文献管理（`bunken/`）は、ボタンを押したときだけ、DOI を Crossref に、論文の PDF と質問を Claude（ユーザー自身の Claude Code／claude.ai／API キー）に送る。メモ・タグ・ほかの論文は送らない。
 - 作業ブランチで作業 → プルリクエスト → Claude がマージ、の流れ（ユーザー許可済み・2026-11-15）。マージ後数分で Pages に反映される。
   - Mac アプリ（`mac-*/`）を変えた PR は、GitHub Actions のビルドが成功してからマージする。
   - Web ツールは自動テスト（Playwright など）で確認してからマージする。

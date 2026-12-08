@@ -95,6 +95,13 @@ section.box p{margin:0 0 8px;font-size:13px;color:var(--muted)}
 .qa{margin-bottom:12px}.qa .me{background:var(--soft);border-radius:10px;padding:6px 10px;margin-bottom:6px;white-space:pre-wrap}
 .cost{font-size:12px;color:var(--muted);padding:4px 12px 8px;border-top:1px solid var(--line)}
 .seg{display:none}
+label.eng{display:block;padding:8px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
+label.eng:first-of-type{border-top:none}
+label.eng input{width:auto;margin-right:4px}
+label.eng span{color:var(--muted);font-size:12px}
+.testout{font-size:13px;color:var(--muted)}
+ol.steps{margin:0 0 10px;padding-left:20px;font-size:14px}
+ol.steps li{margin-bottom:6px}
 @media (max-width:820px){
   .rbody{grid-template-columns:1fr}
   #rAi{border-left:none}
@@ -317,19 +324,41 @@ section.box p{margin:0 0 8px;font-size:13px;color:var(--muted)}
   <div class="head"><h2>Claude（翻訳・要約）の設定</h2><button data-close>閉じる</button><button id="cSave" class="primary">保存</button></div>
   <div class="body">
     <section class="box">
-      <h3>API キー</h3>
-      <p>Claude の API キー（<span class="mono">sk-ant-…</span>）を入れます。claude.ai の有料プランとは別の、使った分だけ払う仕組みです。キーは Claude Console（platform.claude.com）で作れます。キーはこの端末のブラウザの中にだけ保存します。</p>
-      <input id="cKey" type="password" class="mono" autocomplete="off" placeholder="sk-ant-...">
-      <div class="row" style="margin-top:8px"><button id="cTest">つながるか試す</button><span id="cTestOut" style="font-size:13px;color:var(--muted)"></span></div>
+      <h3>どの Claude を使うか</h3>
+      <label class="eng"><input type="radio" name="eng" value="code"> <b>Claude Code（この PC）</b>　追加料金なし・おすすめ<br><span>いつもの Claude（Pro / Max）の範囲で、ボタン一つで自動で訳す・要約する。PC で小さな中継を起動しておく。</span></label>
+      <label class="eng"><input type="radio" name="eng" value="web"> <b>claude.ai に手で渡す</b>　追加料金なし・準備不要<br><span>依頼文をコピーして claude.ai を開くので、PDF をドラッグして送り、返事を貼り戻す。iPhone でも使える。</span></label>
+      <label class="eng"><input type="radio" name="eng" value="api"> <b>API キー</b>　<span style="color:var(--warn)">使った分だけ別料金</span><br><span>Claude Console の API キーを使う。いちばん速いが、サブスクリプションとは別にお金がかかる。</span></label>
     </section>
-    <section class="box">
-      <h3>モデル</h3>
-      <select id="cModel">
-        <option value="claude-opus-5-5">Claude Opus 5.5（いちばん賢い・標準）</option>
+    <section class="box eng-code">
+      <h3>Claude Code（この PC）の準備</h3>
+      <p>1. この PC に Claude Code を入れて、ターミナルで <span class="mono">claude</span> を一度起動し、claude.ai のアカウントでログインしておく。<br>
+         2. 研究ツール集のフォルダ（GitHub から取ってきたもの）の <span class="mono">bunken/helper/</span> にある<br>
+         　Mac: <span class="mono">start-mac.command</span>、Windows: <span class="mono">start-windows.bat</span> をダブルクリック。<br>
+         3. 出てきた「合言葉」を下に入れて保存。初回だけ Chrome が「ローカル ネットワークへのアクセス」を聞いてくるので「許可」。</p>
+      <div class="grid">
+        <label class="s3">合言葉<input id="cTok" class="mono" autocomplete="off" placeholder="例: 3fa9c21b"></label>
+        <label class="s3">モデル<select id="cCodeModel"><option value="">いつもの設定のまま</option><option value="opus">Opus（賢い）</option><option value="sonnet">Sonnet（速い・上限に優しい）</option><option value="haiku">Haiku（とても速い）</option></select></label>
+        <label>中継の場所（ふつうは変えない）<input id="cHelper" class="mono"></label>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="cTestCode">つながるか試す</button><span id="cTestCodeOut" class="testout"></span></div>
+      <p style="margin-top:8px">お金はかかりませんが、プランの利用上限（5 時間ごとの枠など）を使います。中継は Claude に「PDF を読む」以外のこと（コマンド実行・ファイルの書き換え・Web 検索）をさせません。</p>
+    </section>
+    <section class="box eng-web">
+      <h3>claude.ai に手で渡す</h3>
+      <p>訳・要約・質問のボタンを押すと、依頼文をコピーして手順を出します。「自動で訳す」は使えません。たくさん訳すなら「要約」や、何ページかまとめて頼むのがおすすめです。</p>
+    </section>
+    <section class="box eng-api">
+      <h3>API キー</h3>
+      <p>Claude Console（platform.claude.com）で作るキー（<span class="mono">sk-ant-…</span>）。サブスクリプションとは別料金です（Opus 5.5 で 20 ページの論文の 1 ページ訳 約 5〜30 円が目安）。キーはこの端末のブラウザの中にだけ保存します。</p>
+      <input id="cKey" type="password" class="mono" autocomplete="off" placeholder="sk-ant-...">
+      <select id="cModel" style="margin-top:8px">
+        <option value="claude-opus-5-5">Claude Opus 5.5（いちばん賢い）</option>
         <option value="claude-sonnet-5-5">Claude Sonnet 5.5（速い・Opus の約半額）</option>
-        <option value="claude-haiku-5-5">Claude Haiku 5.5（とても安い・簡単な訳向け）</option>
+        <option value="claude-haiku-5-5">Claude Haiku 5.5（とても安い）</option>
       </select>
-      <p style="margin-top:6px">目安（Opus 5.5・20 ページの論文）: 最初の1ページ訳 約 20〜30 円、2ページ目以降は PDF の読み込みがキャッシュされて 1ページ 約 5〜10 円、全体要約 約 10〜20 円。</p>
+      <div class="row" style="margin-top:8px"><button id="cTest">つながるか試す</button><span id="cTestOut" class="testout"></span></div>
+      <p id="cSpent" style="margin-top:8px"></p>
+      <button id="cReset">合計をリセット</button>
     </section>
     <section class="box">
       <h3>用語集（訳し方をそろえる）</h3>
@@ -341,11 +370,25 @@ section.box p{margin:0 0 8px;font-size:13px;color:var(--muted)}
       <select id="cStyle"><option value="である">である調（論文向け）</option><option value="です・ます">です・ます調</option></select>
     </section>
     <section class="box">
-      <h3>送るもの・使った金額</h3>
-      <p>ボタンを押したときだけ、その論文の PDF と質問を Anthropic（Claude）に送ります。自分のメモ・タグ・ほかの論文は送りません。未発表の自分の原稿や実験データの PDF は読ませないでください。</p>
-      <p id="cSpent"></p>
-      <button id="cReset">合計をリセット</button>
+      <h3>送るもの</h3>
+      <p>ボタンを押したときだけ、その論文の PDF と質問を Claude（Anthropic）に送ります。自分のメモ・タグ・ほかの論文は送りません。未発表の自分の原稿や実験データの PDF は読ませないでください。</p>
     </section>
+  </div>
+</dialog>
+
+<!-- claude.ai に手で渡す -->
+<dialog id="dManual">
+  <div class="head"><h2>claude.ai で聞く</h2><button data-close>やめる</button><button id="mSave" class="primary">保存</button></div>
+  <div class="body">
+    <ol class="steps">
+      <li>依頼文をコピーしました（下の「依頼文をコピー」でもう一度コピーできます）。</li>
+      <li id="mStepPdf">「claude.ai を開く」→ 新しいチャットに、論文の PDF をドラッグして入れ、依頼文を貼って送信。<br><button id="mPdf">PDF をダウンロード（ドラッグ用）</button></li>
+      <li id="mStepCont" class="hide">さっきの論文のチャットに戻って、依頼文を貼って送信（PDF はもう入っているので不要）。</li>
+      <li>Claude の返事の下の「コピー」を押して、いちばん下の欄に貼り、「保存」。</li>
+    </ol>
+    <textarea id="mPrompt" rows="6" class="mono" readonly></textarea>
+    <div class="row" style="margin:8px 0 12px"><button id="mCopy">依頼文をコピー</button><button id="mOpen" class="primary">claude.ai を開く</button></div>
+    <textarea id="mReply" rows="8" placeholder="ここに Claude の返事を貼る"></textarea>
   </div>
 </dialog>
 
@@ -906,7 +949,7 @@ $('#bSample').onclick = () => {
 
 /* ---------- Claude 設定 ---------- */
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl';
-const PRICE = { // 1M トークンあたりの米ドル（入力・出力・キャッシュ書き込み・キャッシュ読み出し）
+const PRICE = { // API キー用。1M トークンあたりの米ドル（入力・出力・キャッシュ書き込み・キャッシュ読み出し）
   'claude-opus-5-5':   {in: 4,   out: 20,  cw: 5,     cr: 0.2},
   'claude-sonnet-5-5': {in: 2,   out: 10,  cw: 2.5,   cr: 0.1},
   'claude-haiku-5-5':  {in: 0.1, out: 0.5, cw: 0.125, cr: 0.01},
@@ -924,17 +967,31 @@ lift coefficient = 揚力係数
 thrust = 推力
 micro aerial vehicle (MAV) = 超小型飛行体（MAV）
 wake capture = 後流捕獲`;
-let cfg = {key: '', model: 'claude-opus-5-5', gloss: DEFAULT_GLOSS, style: 'である', spent: 0};
+const HELPER = 'http://127.0.0.1:8789';
+let cfg = {engine: 'code', helper: HELPER, token: '', codeModel: '', key: '', model: 'claude-opus-5-5', gloss: DEFAULT_GLOSS, style: 'である', spent: 0};
 async function loadCfg(){ try { Object.assign(cfg, (await kvGet('claude')) || {}); } catch {} }
 const saveCfg = () => kvSet('claude', cfg);
-function drawCfg(){
-  $('#cKey').value = cfg.key; $('#cModel').value = cfg.model; $('#cGloss').value = cfg.gloss; $('#cStyle').value = cfg.style;
-  $('#cSpent').textContent = `これまでの合計（この端末）: 約 ${Math.round(cfg.spent * YEN).toLocaleString()} 円（$${cfg.spent.toFixed(3)}）`;
-  $('#cTestOut').textContent = '';
+const ENG_NAME = {code: 'Claude Code（この PC）', web: 'claude.ai', api: 'API キー'};
+function drawEng(){
+  const e = document.querySelector('input[name=eng]:checked')?.value || cfg.engine;
+  for (const x of ['code', 'web', 'api']) document.querySelectorAll('.eng-' + x).forEach(el => el.classList.toggle('hide', x !== e));
 }
-function readCfg(){ cfg.key = $('#cKey').value.trim(); cfg.model = $('#cModel').value; cfg.gloss = $('#cGloss').value.trim(); cfg.style = $('#cStyle').value; }
+function drawCfg(){
+  document.querySelectorAll('input[name=eng]').forEach(r => r.checked = r.value === cfg.engine);
+  $('#cTok').value = cfg.token; $('#cCodeModel').value = cfg.codeModel; $('#cHelper').value = cfg.helper;
+  $('#cKey').value = cfg.key; $('#cModel').value = cfg.model; $('#cGloss').value = cfg.gloss; $('#cStyle').value = cfg.style;
+  $('#cSpent').textContent = `API キーで使った合計（この端末）: 約 ${Math.round(cfg.spent * YEN).toLocaleString()} 円（$${cfg.spent.toFixed(3)}）`;
+  $('#cTestOut').textContent = $('#cTestCodeOut').textContent = '';
+  drawEng();
+}
+function readCfg(){
+  cfg.engine = document.querySelector('input[name=eng]:checked')?.value || 'code';
+  cfg.token = $('#cTok').value.trim(); cfg.codeModel = $('#cCodeModel').value; cfg.helper = $('#cHelper').value.trim().replace(/\/+$/, '') || HELPER;
+  cfg.key = $('#cKey').value.trim(); cfg.model = $('#cModel').value; cfg.gloss = $('#cGloss').value.trim(); cfg.style = $('#cStyle').value;
+}
+document.querySelectorAll('input[name=eng]').forEach(r => r.onchange = drawEng);
 $('#bClaude').onclick = $('#rSettings').onclick = () => { drawCfg(); $('#dClaude').showModal(); };
-$('#cSave').onclick = () => { readCfg(); saveCfg(); $('#dClaude').close(); toast('保存しました'); };
+$('#cSave').onclick = () => { readCfg(); saveCfg(); $('#dClaude').close(); drawEngNote(); toast('保存しました'); };
 $('#cReset').onclick = () => { cfg.spent = 0; saveCfg(); drawCfg(); };
 $('#cTest').onclick = async () => {
   readCfg(); $('#cTestOut').textContent = '確かめています…';
@@ -944,6 +1001,119 @@ $('#cTest').onclick = async () => {
     saveCfg();
   } catch (e) { $('#cTestOut').textContent = '✗ ' + e.message; }
 };
+$('#cTestCode').onclick = async () => {
+  readCfg(); $('#cTestCodeOut').textContent = '確かめています…';
+  try {
+    const s = await helperFetch('/status');
+    const j = await s.json();
+    $('#cTestCodeOut').textContent = j.claude ? `✓ つながりました（${j.claudeVersion || 'Claude Code'}）` : '△ 中継は動いていますが、claude コマンドが見つかりません（Claude Code を入れてください）';
+    saveCfg();
+  } catch (e) { $('#cTestCodeOut').textContent = '✗ ' + e.message; }
+};
+
+/* ---------- Claude Code（この PC の中継経由。追加料金なし） ---------- */
+async function helperFetch(path, opt = {}){
+  let res;
+  try { res = await fetch(cfg.helper + path, {...opt, headers: {'x-bunken-token': cfg.token, ...(opt.headers || {})}}); }
+  catch { throw new Error(`中継が動いていません。bunken/helper の ${MOD === '⌘' ? 'start-mac.command' : 'start-windows.bat'} をダブルクリックして起動してください（Chrome がローカル ネットワークへのアクセスを聞いてきたら「許可」）`); }
+  if (res.status === 401) throw new Error('合言葉が違います（中継のウィンドウに出ている合言葉を ⚙︎ Claude に入れてください）');
+  if (res.status === 403) throw new Error('このページからは中継を使えません');
+  return res;
+}
+async function sha24(buf){
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+  return [...d].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 24);
+}
+/** 中継に頼む。戻り値 {text, session} */
+async function codeAsk({prompt, pages = '', usePdf = true, session = '', onText}){
+  const hash = usePdf ? (rd.hash ||= await sha24(rd.buf)) : '';
+  const body = () => JSON.stringify({hash, pages: String(pages || ''), prompt, session, system: systemPrompt(), model: cfg.codeModel});
+  let res = await helperFetch('/ask', {method: 'POST', headers: {'content-type': 'application/json'}, body: body()});
+  if (res.status === 409){ // 中継にまだ PDF がない → 送ってからもう一度
+    const up = await helperFetch('/pdf', {method: 'POST', headers: {'content-type': 'application/pdf'}, body: rd.buf});
+    if (!up.ok) throw new Error('PDF を中継に渡せません: ' + ((await up.json().catch(() => ({}))).error || up.status));
+    res = await helperFetch('/ask', {method: 'POST', headers: {'content-type': 'application/json'}, body: body()});
+  }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `中継のエラー ${res.status}`);
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = '', text = '', done = null, sess = '';
+  const handle = o => {
+    if (o.type === 'text'){ text += o.text; onText?.(text); }
+    else if (o.type === 'reset'){ text = ''; onText?.(''); }
+    else if (o.type === 'session') sess = o.session;
+    else if (o.type === 'done') done = o;
+    else if (o.type === 'error') throw new Error(o.error);
+  };
+  for (;;){
+    const {done: end, value} = await reader.read();
+    if (end) break;
+    buf += dec.decode(value, {stream: true});
+    let i; while ((i = buf.indexOf('\n')) >= 0){ const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l) { try { handle(JSON.parse(l)); } catch (e) { if (!(e instanceof SyntaxError)) throw e; } } }
+  }
+  if (!done) throw new Error('Claude Code の返事が途中で切れました');
+  if (done.error) throw new Error('Claude Code: ' + (done.text || done.subtype || 'エラー'));
+  return {text: done.text || text, session: done.session || sess};
+}
+
+/* ---------- claude.ai に手で渡す（追加料金なし） ---------- */
+let manualDone = null;
+function manualAsk({prompt, withPdf}){
+  $('#mPrompt').value = prompt; $('#mReply').value = '';
+  $('#mStepPdf').classList.toggle('hide', !withPdf); $('#mStepCont').classList.toggle('hide', withPdf);
+  copyText(prompt, '依頼文をコピーしました');
+  $('#dManual').showModal();
+  return new Promise((res, rej) => { manualDone = {res, rej}; });
+}
+$('#mCopy').onclick = () => copyText($('#mPrompt').value, '依頼文をコピーしました');
+$('#mOpen').onclick = () => window.open('https://claude.ai/new', '_blank');
+$('#mPdf').onclick = () => {
+  const a = document.createElement('a'); a.href = rd.url; a.download = rd.p.file?.name || 'paper.pdf'; a.click();
+};
+$('#mSave').onclick = () => {
+  const t = $('#mReply').value.trim(); if (!t) return toast('Claude の返事を貼ってください');
+  const d = manualDone; manualDone = null; $('#dManual').close(); d?.res(t);
+};
+$('#dManual').addEventListener('close', () => { if (manualDone){ const d = manualDone; manualDone = null; d.rej(new Error('やめました')); } });
+
+/* ---------- 使う Claude をまとめて呼ぶ ---------- */
+/** opts: {prompt, pages, usePdf, chat（質問の履歴）, effort, onText}。戻り値 {text, note} */
+async function ai({prompt, pages = '', usePdf = true, chat = null, effort = 'medium', onText}){
+  const p = rd.p;
+  if (cfg.engine === 'api'){
+    const messages = chat
+      ? await Promise.all(chat.map(async (c, i) => i === 0 ? docMsg(c.text) : {role: c.role, content: c.text}))
+      : [usePdf ? await docMsg(prompt) : {role: 'user', content: prompt}];
+    const r = await claude({messages, effort, onText});
+    return {text: r.text, note: `約 ${r.yen < 1 ? r.yen.toFixed(2) : Math.round(r.yen)} 円` + (r.usage?.cache_read_input_tokens ? '（PDF はキャッシュから）' : '') + `　API の合計 約 ${Math.round(cfg.spent * YEN)} 円`};
+  }
+  if (cfg.engine === 'web'){
+    const cont = chat && chat.length > 1; // 2 問目からは同じチャットに続けて聞く
+    const rules = `（ルール）\n${systemPrompt()}\n\n（依頼）\n`;
+    const text = await manualAsk({prompt: cont ? prompt : rules + (usePdf ? '添付した論文の PDF について。' : '') + prompt, withPdf: usePdf && !cont});
+    return {text, note: 'claude.ai（追加料金なし）'};
+  }
+  // Claude Code
+  if (chat){
+    let session = chat.length > 1 ? p.ai.codeSession || '' : '';
+    let r;
+    try { r = await codeAsk({prompt, session, onText}); }
+    catch (e) {
+      if (!session) throw e;
+      // 前の会話が見つからない（別の PC など）→ これまでのやりとりを付けて最初から
+      const hist = chat.slice(0, -1).map(c => (c.role === 'user' ? '質問: ' : '答え: ') + c.text).join('\n\n');
+      r = await codeAsk({prompt: `これまでのやりとり:\n${hist}\n\n新しい質問: ${prompt}`, onText});
+    }
+    p.ai.codeSession = r.session;
+    return {text: r.text, note: 'Claude Code（追加料金なし）'};
+  }
+  const r = await codeAsk({prompt, pages, usePdf, onText});
+  return {text: r.text, note: 'Claude Code（追加料金なし）'};
+}
+function drawEngNote(){
+  if (!rd.p) return;
+  $('#rCost').textContent = `使う Claude: ${ENG_NAME[cfg.engine]}` + (cfg.engine === 'api' ? '（別料金）' : '（追加料金なし）') + '　⚙︎ で変更';
+  $('#trAuto').disabled = cfg.engine === 'web';
+}
 
 /* ---------- Claude API（ブラウザから直接。ボタンを押したときだけ） ---------- */
 function systemPrompt(){
@@ -1045,6 +1215,7 @@ async function openReader(p){
   const buf = await blob.arrayBuffer();
   rd.p = p; rd.url = URL.createObjectURL(new Blob([buf], {type: 'application/pdf'})); rd.b64 = null; rd.buf = buf;
   rd.pages = pageCount(buf);
+  rd.hash = '';
   p.ai ||= {summary: '', pages: {}, chat: []};
   p.opened = Date.now(); persist();
   $('#rTitle').textContent = p.title || p.file?.name || '';
@@ -1052,7 +1223,7 @@ async function openReader(p){
   $('#reader').classList.remove('hide'); document.body.style.overflow = 'hidden';
   $('#qaIn').placeholder = `この論文について質問（例: 迎角の定義は？ 図3は何を示している？）。${MOD}+Enter で送信`;
   rd.page = 0; goPage(p.lastPage || 1, true);
-  drawSum(); drawQa(); setTab(rd.tab);
+  drawSum(); drawQa(); setTab(rd.tab); drawEngNote();
 }
 function closeReader(silent){
   if (!rd.p) return;
@@ -1085,14 +1256,14 @@ function setTab(t){
   for (const x of ['tr', 'sum', 'qa', 'paste']) $('#t-' + x).classList.toggle('hide', x !== t);
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
-function costLine(r, what){ $('#rCost').textContent = `${what}: 約 ${r.yen < 1 ? r.yen.toFixed(2) : Math.round(r.yen)} 円` + (r.usage?.cache_read_input_tokens ? '（PDF はキャッシュから）' : '') + `　合計 約 ${Math.round(cfg.spent * YEN)} 円`; }
+function costLine(r, what){ $('#rCost').textContent = `${what}: ${r.note}`; }
 async function b64(){
   if (rd.b64) return rd.b64;
   if (rd.buf.byteLength > 24e6) throw new Error('PDF が大きすぎます（約 24MB まで）');
   rd.b64 = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1]); f.onerror = () => rej(f.error); f.readAsDataURL(new Blob([rd.buf])); });
   return rd.b64;
 }
-/** 論文 PDF を先頭に置いた最初のメッセージ（PDF 部分をキャッシュして 2 回目以降を安くする） */
+/** API キー用: 論文 PDF を先頭に置いた最初のメッセージ（PDF 部分をキャッシュして 2 回目以降を安くする） */
 async function docMsg(text){
   return {role: 'user', content: [
     {type: 'document', source: {type: 'base64', media_type: 'application/pdf', data: await b64()}, cache_control: {type: 'ephemeral'}},
@@ -1113,14 +1284,15 @@ async function translatePage(n, quiet){
   rd.busy.set(k, ''); if (n === rd.page) drawTr();
   try {
     const prev = p.ai.pages[n - 1] ? `\n\n参考: 前のページの訳の最後は「${p.ai.pages[n - 1].slice(-200)}」です。文がまたがっていればつなげて訳してください。` : '';
-    const r = await claude({messages: [await docMsg(`この PDF の ${n} ページ目（PDF の1枚目を1ページ目と数える）を、省略せずに日本語へ翻訳してください。見出しは Markdown の見出しにしてください。${prev}`)],
-      effort: 'low', onText: t => { rd.busy.set(k, t); if (rd.p === p && rd.page === n) drawTr(); }});
+    const r = await ai({prompt: `この PDF の ${n} ページ目（PDF の1枚目を1ページ目と数える）を、省略せずに日本語へ翻訳してください。見出しは Markdown の見出しにしてください。訳だけを書いてください。${prev}`,
+      pages: n, effort: 'low', onText: t => { rd.busy.set(k, t); if (rd.p === p && rd.page === n) drawTr(); }});
     p.ai.pages[n] = r.text; p.updated = Date.now(); persist();
     if (rd.p === p) costLine(r, `${n} ページの訳`);
-  } catch (e) { if (!quiet || rd.page === n) toast(e.message, 4000); }
+  } catch (e) { if (!quiet || rd.page === n) toast(e.message, 5000); }
   finally { rd.busy.delete(k); if (rd.p === p && rd.page === n) drawTr(); }
 }
 async function autoTr(){
+  if (cfg.engine === 'web') return;
   const p = rd.p, n = rd.page;
   if (!p.ai.pages[n]) await translatePage(n);
   if (rd.p === p && $('#trAuto').checked && (!rd.pages || n + 1 <= rd.pages) && !p.ai.pages[n + 1]) translatePage(n + 1, true);
@@ -1136,21 +1308,21 @@ function drawSum(live){
   $('#sumMemo').disabled = !rd.p.ai.summary;
 }
 $('#sumGo').onclick = async () => {
-  const p = rd.p; $('#sumGo').disabled = true; drawSum('');
+  const p = rd.p; $('#sumGo').disabled = true;
   $('#sumOut').innerHTML = '<p class="wait">Claude が論文全体を読んでいます…</p>';
   try {
-    const r = await claude({messages: [await docMsg(`この論文を卒論の文献調査用に要約してください。次の見出しで:
+    const r = await ai({prompt: `この論文を卒論の文献調査用に要約してください。次の見出しで:
 ## ひとことで（2文以内）
 ## 目的・背景
 ## 方法（実験装置・条件・解析手法。数値条件もできるだけ）
 ## 主な結果（数値つき）
 ## 結論・限界
 ## FWR（羽ばたきロータ）研究との関係・卒論で使えそうな点
-## 読むときに押さえる図・式`)],
-      effort: 'medium', onText: t => { if (rd.p === p) drawSum(t); }});
+## 読むときに押さえる図・式`,
+      effort: 'medium', onText: t => { if (rd.p === p) drawSum(t || ''); }});
     p.ai.summary = r.text; p.updated = Date.now(); persist();
     if (rd.p === p){ drawSum(); costLine(r, '要約'); }
-  } catch (e) { toast(e.message, 4000); if (rd.p === p) drawSum(); }
+  } catch (e) { toast(e.message, 5000); if (rd.p === p) drawSum(); }
   finally { $('#sumGo').disabled = false; }
 };
 $('#sumMemo').onclick = () => {
@@ -1174,25 +1346,24 @@ $('#qaGo').onclick = async () => {
   const p = rd.p, chat = p.ai.chat;
   chat.push({role: 'user', text: q}); $('#qaIn').value = ''; drawQa(''); $('#qaGo').disabled = true;
   try {
-    const msgs = await Promise.all(chat.map(async (c, i) => i === 0 ? docMsg(c.text) : {role: c.role, content: c.text}));
-    const r = await claude({messages: msgs, effort: 'medium', onText: t => { if (rd.p === p) drawQa(t); }});
+    const r = await ai({prompt: q, chat, effort: 'medium', onText: t => { if (rd.p === p) drawQa(t); }});
     chat.push({role: 'assistant', text: r.text}); p.updated = Date.now(); persist();
     if (rd.p === p) costLine(r, '質問');
-  } catch (e) { chat.pop(); $('#qaIn').value = q; toast(e.message, 4000); }
+  } catch (e) { chat.pop(); $('#qaIn').value = q; toast(e.message, 5000); }
   finally { $('#qaGo').disabled = false; if (rd.p === p) drawQa(); }
 };
 $('#qaIn').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); $('#qaGo').click(); } });
-$('#qaClear').onclick = () => { if (confirm('この論文との会話を消しますか？')){ rd.p.ai.chat = []; persist(); drawQa(); } };
+$('#qaClear').onclick = () => { if (confirm('この論文との会話を消しますか？')){ rd.p.ai.chat = []; rd.p.ai.codeSession = ''; persist(); drawQa(); } };
 
 // 貼って訳す（PDF は送らない）
 $('#psGo').onclick = async () => {
   const t = $('#psIn').value.trim(); if (!t) return;
   $('#psGo').disabled = true; $('#psOut').innerHTML = '<p class="wait">訳しています…</p>';
   try {
-    const r = await claude({messages: [{role: 'user', content: `次の論文の一節を日本語に訳してください。PDF からのコピーなので、行末の改行やハイフンでの単語の分かれは直して読んでください。訳のあとに、難しい用語があれば「用語メモ」として短く説明してください。\n\n${t}`}],
-      effort: 'low', onText: x => $('#psOut').innerHTML = md(x)});
+    const r = await ai({prompt: `次の論文の一節を日本語に訳してください。PDF からのコピーなので、行末の改行やハイフンでの単語の分かれは直して読んでください。訳のあとに、難しい用語があれば「用語メモ」として短く説明してください。\n\n${t}`,
+      usePdf: false, effort: 'low', onText: x => $('#psOut').innerHTML = md(x) || '<p class="wait">訳しています…</p>'});
     $('#psOut').innerHTML = md(r.text); costLine(r, '貼って訳す');
-  } catch (e) { $('#psOut').innerHTML = ''; toast(e.message, 4000); }
+  } catch (e) { $('#psOut').innerHTML = ''; toast(e.message, 5000); }
   finally { $('#psGo').disabled = false; }
 };
 $('#psIn').addEventListener('paste', () => { if ($('#psAuto').checked) setTimeout(() => $('#psGo').click(), 0); });

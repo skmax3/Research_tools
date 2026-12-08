@@ -22,9 +22,19 @@
 - 質問: 論文について会話する（文献ごとに履歴を保存）。⌘/Ctrl+Enter で送信。
 - 貼って訳す: PDF で選んでコピーした文を貼ると訳す（PDF は送らないので安い）。
 - 結果（ページ訳・要約・会話）は文献データの `ai` に保存し、バックアップ・`bunken-library.json` にも入る。同じページを2回頼まない。
-- 設定（⚙︎ Claude）: API キー、モデル（既定 Claude Opus 5.5／Sonnet 5.5／Haiku 5.5）、用語集（「原語 = 訳語」、FWR 用の初期値あり）、文体、使った金額の合計（概算・1ドル150円）。
+- 設定（⚙︎ Claude）で「どの Claude を使うか」を選ぶ。用語集（「原語 = 訳語」、FWR 用の初期値あり）・文体は共通。
+  1. **Claude Code（この PC）**（既定・追加料金なし）: PC で中継 `helper/` を起動し、その PC の Claude Code（サブスクリプションでログイン）に頼む。自動訳も使える。
+  2. **claude.ai に手で渡す**（追加料金なし・準備不要・iPhone 可）: 依頼文（ルール・用語集つき）をコピーして claude.ai を開く → PDF をドラッグして送信 → 返事を貼り戻して保存。質問の2問目からは同じチャットに続けて貼る。自動訳は使えない。
+  3. **API キー**（別料金）: Claude API を直接呼ぶ。料金の目安と合計を表示。
 
-### Claude API の使い方（実装メモ）
+### Claude Code 中継（`helper/`）
+- `bunken-helper.py`（Python 3 標準ライブラリだけ）。Mac は `start-mac.command`、Windows は `start-windows.bat`（Python が必要）をダブルクリック。
+- `127.0.0.1:8789` だけで待ち受け。Origin が `https://skmax3.github.io`（とテスト用の localhost:8765）で、合言葉（`~/.bunken-helper/token`、起動時に表示）が合う要求だけ受け付ける。Chrome の Private/Local Network Access 用に `Access-Control-Allow-Private-Network: true` を返す。
+- `POST /pdf`（PDF 本体 → `~/.bunken-helper/pdfs/<sha256 先頭24桁>.pdf`）、`POST /ask`（JSON。PDF がなければ 409 → アプリが送ってから再送）、`GET /status`。
+- `/ask` は `claude -p --output-format stream-json --verbose --include-partial-messages --permission-mode dontAsk --allowedTools Read --disallowedTools Bash,Edit,Write,…` を PDF のフォルダを作業場所にして実行し、NDJSON（text / reset / session / done / error）で返す。ページ訳は Read の `pages` でそのページだけ読ませる。質問の2問目からは `--resume <セッション>`。
+- `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` は外して起動する（従量課金にならないように）。同時実行は 2 つまで。
+
+### API キーのとき（実装メモ）
 - ブラウザから `https://api.anthropic.com/v1/messages` を直接呼ぶ（ビルドなし・SDK なしのため HTTP。ヘッダー `anthropic-dangerous-direct-browser-access: true`、`anthropic-version: 2026-10-21`）。
 - PDF は base64 の `document` ブロックで最初のユーザーメッセージの先頭に置き、`cache_control: ephemeral` を付ける → 2回目以降（別ページの訳・要約・質問）は PDF の読み込みがキャッシュから読まれて安い。
 - ストリーミング（SSE）で少しずつ表示。thinking ブロックは表示しない。`effort` は訳 `low`、要約・質問 `medium`。
@@ -39,7 +49,7 @@
 
 ## 外部への送信
 - 「DOI で追加」「取得」ボタン、PDF から DOI を見つけたときの確認後だけ、**DOI の文字列だけ**を `api.crossref.org` に送る。
-- 読む画面でボタンを押したとき（自動訳オンならページを変えたとき）だけ、**その論文の PDF と質問**を Claude API に送る（ユーザー自身の API キー。料金はユーザーの Console アカウントに請求）。メモ・タグ・ほかの論文は送らない。
+- 読む画面でボタンを押したとき（自動訳オンならページを変えたとき）だけ、**その論文の PDF と質問**を Claude に送る（Claude Code 中継・claude.ai・API キーのどれか。既定はユーザー自身の Claude Code で、追加料金なし）。メモ・タグ・ほかの論文は送らない。
   - ルート `CLAUDE.md` の「ツールはデータを外部送信しない」への例外にあたる。ルールへの追記はユーザーの判断待ち。
 - API キーはこの端末の IndexedDB に保存（同じ github.io の他のツールと同じ保存場所なので、自分のツールだけを置く前提）。
 - Service Worker は同じサイトのファイルだけキャッシュする（Crossref の応答は保存しない）。
@@ -52,7 +62,10 @@
 - Mac の Chrome でフォルダを選ぶ → 許可 → PDF の取り込み、再起動後に PDF を開くときの許可の出方
 - iCloud Drive 上のフォルダで（ダウンロードされていない PDF の扱い）
 - Crossref からの取得（このクラウド環境からは接続できず、テストは偽の応答で行った）
-- Claude API への実際の接続・訳の質・料金（テストは偽の応答。PDF ビューアのページ移動 `#page=N` も実機の Chrome / Safari で確認）
+- 本物の Claude Code での動作（テストは同じ形式で返す偽の claude コマンド）: PDF の `pages` 指定の読み込み、`--resume`、ログインしていないときの案内
+- Chrome の「ローカル ネットワークへのアクセス」許可の出方、Safari から中継につながるか
+- claude.ai に手で渡す流れ、API キーでの実際の接続・訳の質・料金（テストは偽の応答）
+- PDF ビューアのページ移動 `#page=N`（Chrome / Safari）
 - Windows（Chrome / Edge）・OneDrive 上のフォルダ
 - iPhone で PDF を取り込んで開く
 

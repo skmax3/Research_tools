@@ -34,6 +34,21 @@
 - `/ask` は `claude -p --output-format stream-json --verbose --include-partial-messages --permission-mode dontAsk --allowedTools Read --disallowedTools Bash,Edit,Write,…` を PDF のフォルダを作業場所にして実行し、NDJSON（text / reset / session / done / error）で返す。ページ訳は Read の `pages` でそのページだけ読ませる。質問の2問目からは `--resume <セッション>`。
 - `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` は外して起動する（従量課金にならないように）。同時実行は 2 つまで。
 
+### どこでも同期（論文倉庫）
+- ユーザー自身が作った **非公開** GitHub リポジトリ（例 `bunken-data`、「論文倉庫」）と、そのリポジトリの Contents だけ読み書きできる fine-grained トークンを「☁️ 同期」に入れる。トークンはその端末の IndexedDB にだけ保存。
+- 2 台目からは、設定済みの端末の「設定をコピー」で出る `bunken-sync:<repo>:<token>` を貼るだけ。
+- 倉庫の中身: `library.json`（`{app, version, saved, deleted:{id:消した時刻}, papers:[…]}`。`file` は端末ごとなので入れない）、`pdfs/<sha256 先頭24桁>.pdf`（「PDF も倉庫に置く」がオンのとき。1 本 40MB まで）。
+- 同期のタイミング: 起動時、画面に戻ったとき（30 秒あけて）、保存の 4 秒後、「今すぐ同期」。GitHub contents API（`api.github.com`）を直接呼ぶ。
+- まとめ方: `updated` が新しい方を採用。ただし PDF の場所・読んだページは手元のまま、訳（`ai.pages`）は両方を合わせる。消した文献は `deleted` の印でほかの端末でも消す。書き込みが重なったら（409/422）読み直して 3 回まで再挑戦。
+- 手元に PDF がない文献は、倉庫から取ってきて端末内（IndexedDB `files` の `cloud:<hash>`）にとっておく。
+
+### 家・スマホから大学の Mac の Claude Code を使う
+- 大学の Mac で中継を起動し、⚙︎ Claude の「この PC を家・スマホから使えるようにする」を押すと、中継が `~/.bunken-helper/remote.json` に倉庫とトークンを覚え、6 秒ごとに倉庫の `jobs/` を見に行く（`start-mac.command` は `caffeinate -is` でスリープを止める）。
+- 家の端末: 「どこの Claude Code を使うか」が自動なら、`127.0.0.1:8789/status` に 1.5 秒でつながらなければ倉庫経由にする。`jobs/<id>.json`（`{hash, pages, prompt, session, system, model, created}`）を置き、`results/<id>.json` を 3 秒ごとに見る。
+- 中継: 依頼を見つけたら消して（取り合い防止）、`results/<id>.json` に `{status:'running'}`、PDF がなければ `pdfs/` から取って、Claude Code を実行し `{status:'done', text, session}` を書く。家の端末は読んだら消す。
+- 60 秒受け取られなければ依頼を取り下げて「Mac で中継が動いているか」を案内。15 分で打ち切り。返事は最後にまとめて表示（少しずつは出ない）。
+- スマホ: 「claude.ai に手で渡す」では、共有に対応していれば「Claude アプリに送る（PDF＋依頼文）」（Web Share）。読む画面に「↗ PDF」（別タブで開く）。Android は PDF をページ内に出せないので Claude 側から開く。
+
 ### API キーのとき（実装メモ）
 - ブラウザから `https://api.anthropic.com/v1/messages` を直接呼ぶ（ビルドなし・SDK なしのため HTTP。ヘッダー `anthropic-dangerous-direct-browser-access: true`、`anthropic-version: 2026-10-21`）。
 - PDF は base64 の `document` ブロックで最初のユーザーメッセージの先頭に置き、`cache_control: ephemeral` を付ける → 2回目以降（別ページの訳・要約・質問）は PDF の読み込みがキャッシュから読まれて安い。
@@ -50,13 +65,16 @@
 ## 外部への送信
 - 「DOI で追加」「取得」ボタン、PDF から DOI を見つけたときの確認後だけ、**DOI の文字列だけ**を `api.crossref.org` に送る。
 - 読む画面でボタンを押したとき（自動訳オンならページを変えたとき）だけ、**その論文の PDF と質問**を Claude に送る（Claude Code 中継・claude.ai・API キーのどれか。既定はユーザー自身の Claude Code で、追加料金なし）。メモ・タグ・ほかの論文は送らない。
-  - ルート `CLAUDE.md` の「ツールはデータを外部送信しない」への例外にあたる。ルールへの追記はユーザーの判断待ち。
+  - ルート `CLAUDE.md` の「ツールはデータを外部送信しない」への例外（ユーザー許可済み・2026-12-08）。
+- 「☁️ 同期」を設定したときだけ、**文献の一覧（メモ・タグ・訳を含む）と PDF** を、ユーザー自身の非公開 GitHub リポジトリ（論文倉庫）に置く。家から大学の Mac に頼むときの依頼と返事もそこを通る。設定しなければ何も送らない。
+  - ルート `CLAUDE.md` の例外（ユーザー許可済み・2026-12-09）。
 - API キーはこの端末の IndexedDB に保存（同じ github.io の他のツールと同じ保存場所なので、自分のツールだけを置く前提）。
 - Service Worker は同じサイトのファイルだけキャッシュする（Crossref の応答は保存しない）。
 
 ## 保存場所
 - IndexedDB `bunken`: `kv`（papers 配列・つないだフォルダのハンドル・表示設定）、`files`（アプリ内に取り込んだ PDF）
-- データ形式: `{id, type, title, authors[「姓, 名」], year, journal, volume, number, pages, doi, url, tags[], status, stars, summary, usage, note, key, file:{kind:'dir'|'app', path?, name}, added, updated, ai:{summary, pages:{ページ番号: 訳}, chat:[{role,text}]}, lastPage, opened}`
+- データ形式: `{id, type, title, authors[「姓, 名」], year, journal, volume, number, pages, doi, url, tags[], status, stars, summary, usage, note, key, file:{kind:'dir'|'app', path?, name}, added, updated, ai:{summary, pages:{ページ番号: 訳}, chat:[{role,text}], codeSession}, lastPage, opened, cloud:{hash, size}}`
+- `kv` にはほかに `sync`（倉庫・トークン・最後の同期時刻）、`tomb`（消した印）、`claude`（Claude の設定）
 
 ## 実機でのみ確認できること
 - Mac の Chrome でフォルダを選ぶ → 許可 → PDF の取り込み、再起動後に PDF を開くときの許可の出方
@@ -68,6 +86,9 @@
 - PDF ビューアのページ移動 `#page=N`（Chrome / Safari）
 - Windows（Chrome / Edge）・OneDrive 上のフォルダ
 - iPhone で PDF を取り込んで開く
+- 本物の GitHub（非公開リポジトリ・fine-grained トークン）での同期、大きな PDF（1MB 超は raw で取る）の送り受け（テストは偽の GitHub）
+- 家から大学の Mac への依頼が届く速さ、Mac がスリープしないこと、Windows の中継での遠隔受付
+- iPhone・Android の「Claude アプリに送る」（共有シート）と「↗ PDF」
 
 ## 今後の候補
 - ユーザーの論文フォルダで試して、ファイル名・DOI の拾い方を調整

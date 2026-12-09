@@ -120,6 +120,7 @@ ol.steps li{margin-bottom:6px}
     <button id="bFolder">📁 フォルダ</button>
     <button id="bExport">書き出し</button>
     <button id="bClaude" title="Claude（翻訳・要約）の設定">⚙︎ Claude</button>
+    <button id="bSync" title="どの端末でも同じ一覧・PDF を読む">☁️ 同期</button>
   </div>
   <div class="row filters">
     <input id="q" type="search" placeholder="検索（タイトル・著者・タグ・メモ）">
@@ -287,6 +288,7 @@ ol.steps li{margin-bottom:6px}
     <b id="rTitle"></b>
     <span class="pager"><button id="rPrev" title="前のページ（←）">◀</button><input id="rPage" type="number" min="1" value="1" aria-label="ページ"> / <span id="rPages">?</span><button id="rNext" title="次のページ（→）">▶</button></span>
     <span class="seg"><button data-pane="pdf" class="on">PDF</button><button data-pane="ai">Claude</button></span>
+    <button id="rOpen" title="PDF を別のタブで開く">↗ PDF</button>
     <button id="rSettings">⚙︎</button>
   </div>
   <div class="rbody">
@@ -338,9 +340,16 @@ ol.steps li{margin-bottom:6px}
       <div class="grid">
         <label class="s3">合言葉<input id="cTok" class="mono" autocomplete="off" placeholder="例: 3fa9c21b"></label>
         <label class="s3">モデル<select id="cCodeModel"><option value="">いつもの設定のまま</option><option value="opus">Opus（賢い）</option><option value="sonnet">Sonnet（速い・上限に優しい）</option><option value="haiku">Haiku（とても速い）</option></select></label>
+        <label>どこの Claude Code を使うか<select id="cWhere">
+          <option value="auto">自動（この端末に中継があれば使い、なければ論文倉庫経由で大学の Mac）</option>
+          <option value="local">この端末の中継だけ</option>
+          <option value="remote">論文倉庫経由で大学の Mac（家・スマホから）</option></select></label>
         <label>中継の場所（ふつうは変えない）<input id="cHelper" class="mono"></label>
       </div>
       <div class="row" style="margin-top:8px"><button id="cTestCode">つながるか試す</button><span id="cTestCodeOut" class="testout"></span></div>
+      <h3 style="margin-top:12px">家・スマホから使う（大学の Mac で 1 回だけ）</h3>
+      <p>先に「☁️ 同期」を設定してから、中継を起動した大学の Mac で下を押すと、家の Windows・iPhone・Android からの依頼を、この Mac の Claude Code が論文倉庫経由で受け取るようになります。Mac は中継が動いている間スリープしません。</p>
+      <div class="row"><button id="cRemoteOn">この PC を家・スマホから使えるようにする</button><span id="cRemoteOut" class="testout"></span></div>
       <p style="margin-top:8px">お金はかかりませんが、プランの利用上限（5 時間ごとの枠など）を使います。中継は Claude に「PDF を読む」以外のこと（コマンド実行・ファイルの書き換え・Web 検索）をさせません。</p>
     </section>
     <section class="box eng-web">
@@ -376,6 +385,42 @@ ol.steps li{margin-bottom:6px}
   </div>
 </dialog>
 
+<!-- どこでも同期 -->
+<dialog id="dSync">
+  <div class="head"><h2>☁️ どこでも同期</h2><button data-close>閉じる</button><button id="sSave" class="primary">保存して同期</button></div>
+  <div class="body">
+    <section class="box">
+      <p style="color:var(--ink)">自分だけの<b>非公開</b> GitHub リポジトリ（「論文倉庫」）に、文献の一覧・メモ・訳と PDF を置いて、Mac・Windows・iPhone・Android のどれからでも同じものを読めるようにします。家から大学の Mac の Claude Code に頼むときにも使います。無料です。</p>
+    </section>
+    <section class="box">
+      <h3>ほかの端末の設定をもらう（2 台目からはこれだけ）</h3>
+      <p>設定済みの端末の「設定をコピー」で出る <span class="mono">bunken-sync:…</span> を、ここに貼ってください。</p>
+      <input id="sPaste" class="mono" placeholder="bunken-sync:… を貼る">
+    </section>
+    <section class="box">
+      <h3>最初の 1 台目の準備（パソコンで 5 分）</h3>
+      <ol class="steps">
+        <li><a href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a> を開き、Repository name に <span class="mono">bunken-data</span> と入れ、<b>Private</b> を選んで「Create repository」。</li>
+        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">トークンを作るページ</a> を開き、
+          Token name に <span class="mono">bunken</span>、Expiration は長め（1 年など）、Repository access で「Only select repositories」→ <span class="mono">bunken-data</span> を選ぶ。
+          Permissions の「Repositories」→「Add permissions」→「<b>Contents</b>」を選び、Access を「<b>Read and write</b>」に。いちばん下の「Generate token」→ 出てきた <span class="mono">github_pat_…</span> をコピー。</li>
+        <li>下の 2 つを入れて「保存して同期」。</li>
+      </ol>
+      <div class="grid">
+        <label class="s3">論文倉庫（ユーザー名/リポジトリ名）<input id="sRepo" class="mono" placeholder="skmax3/bunken-data" autocomplete="off"></label>
+        <label class="s3">トークン<input id="sTok" type="password" class="mono" placeholder="github_pat_..." autocomplete="off"></label>
+      </div>
+      <label class="ck" style="display:flex;gap:6px;margin-top:8px;font-size:13px;color:var(--muted)"><input type="checkbox" id="sPdfs" style="width:auto" checked> PDF も倉庫に置く（ほかの端末で読むため。1 本 40MB まで）</label>
+    </section>
+    <section class="box">
+      <h3>状態</h3>
+      <p id="sState">まだ設定されていません</p>
+      <div class="row"><button id="sNow">今すぐ同期</button><button id="sCopy">設定をコピー（ほかの端末へ）</button><button id="sOff" class="danger">この端末の同期をやめる</button></div>
+      <p style="margin-top:8px">論文倉庫は必ず <b>Private</b>（非公開）にしてください。トークンはこの端末のブラウザの中にだけ保存します。「設定をコピー」した文字は合鍵なので、自分の端末の間だけで渡してください（「Macへ送る」や AirDrop など）。</p>
+    </section>
+  </div>
+</dialog>
+
 <!-- claude.ai に手で渡す -->
 <dialog id="dManual">
   <div class="head"><h2>claude.ai で聞く</h2><button data-close>やめる</button><button id="mSave" class="primary">保存</button></div>
@@ -387,7 +432,7 @@ ol.steps li{margin-bottom:6px}
       <li>Claude の返事の下の「コピー」を押して、いちばん下の欄に貼り、「保存」。</li>
     </ol>
     <textarea id="mPrompt" rows="6" class="mono" readonly></textarea>
-    <div class="row" style="margin:8px 0 12px"><button id="mCopy">依頼文をコピー</button><button id="mOpen" class="primary">claude.ai を開く</button></div>
+    <div class="row" style="margin:8px 0 12px"><button id="mShare" class="primary hide">Claude アプリに送る（PDF＋依頼文）</button><button id="mCopy">依頼文をコピー</button><button id="mOpen" class="primary">claude.ai を開く</button></div>
     <textarea id="mReply" rows="8" placeholder="ここに Claude の返事を貼る"></textarea>
   </div>
 </dialog>
@@ -455,13 +500,14 @@ let saveTimer = null;
 function persist(){
   kvSet('papers', papers).catch(e => toast('保存に失敗: ' + e.message));
   if ($('#fsAuto').checked && dirHandle){ clearTimeout(saveTimer); saveTimer = setTimeout(() => saveToFolder(true), 1500); }
+  scheduleSync();
 }
 
 /* ---------- 文献の基本操作 ---------- */
 function blank(){
   return {id: uid(), type:'article', title:'', authors:[], year:'', journal:'', volume:'', number:'', pages:'', doi:'', url:'',
     tags:[], status:'unread', stars:0, summary:'', usage:'', note:'', key:'', file:null, added: Date.now(), updated: Date.now(),
-    ai: null, lastPage: 0, opened: 0};
+    ai: null, lastPage: 0, opened: 0, cloud: null};
 }
 function makeKey(p, others){
   let base = (p.authors[0] ? familyOf(p.authors[0]) : '').normalize('NFKD').replace(/[^A-Za-z]/g, '');
@@ -520,6 +566,11 @@ function shortAuthors(a){
   const f = familyOf(a[0]);
   return a.length === 1 ? f : a.length === 2 ? `${f}, ${familyOf(a[1])}` : `${f} ほか`;
 }
+function renderInfo(shown){
+  if (shown !== undefined) renderInfo.n = shown;
+  $('#info').textContent = (papers.length ? `${renderInfo.n ?? papers.length} / ${papers.length} 件` : '') + (dirHandle ? `　📁 ${dirHandle.name}` : '')
+    + (typeof sync !== 'undefined' && syncReady() ? `　☁️ ${sync.state || ''}` : '');
+}
 function render(){
   const list = shownPapers();
   $('#list').innerHTML = list.map(p => `
@@ -528,12 +579,12 @@ function render(){
       <div><div class="t">${esc(p.title || '(タイトルなし)')}</div>
         <div class="m">${esc(shortAuthors(p.authors))}${p.year ? ' (' + esc(p.year) + ')' : ''}${p.journal ? ' — ' + esc(p.journal) : ''}</div></div>
       <div class="side">${p.stars ? '<span class="stars">' + '★'.repeat(p.stars) + '</span><br>' : ''}${STATUS_LABEL[p.status]}
-        ${p.file ? `<br><button class="pdfbtn" data-read="${p.id}">📖 読む${p.lastPage ? ' p.' + p.lastPage : ''}</button>` : ''}</div>
+        ${p.file || p.cloud ? `<br><button class="pdfbtn" data-read="${p.id}">📖 読む${p.lastPage ? ' p.' + p.lastPage : ''}</button>` : ''}</div>
       ${p.tags.length ? `<div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
       ${p.summary ? `<div class="memo">${esc(p.summary)}</div>` : ''}
     </li>`).join('');
   $('#empty').classList.toggle('hide', papers.length > 0);
-  $('#info').textContent = papers.length ? `${list.length} / ${papers.length} 件` + (dirHandle ? `　📁 ${dirHandle.name}` : '') : '';
+  renderInfo(list.length);
   // タグ
   const counts = {};
   papers.forEach(p => p.tags.forEach(t => counts[t] = (counts[t] || 0) + 1));
@@ -575,7 +626,7 @@ function drawStars(){
 function drawPdfInfo(){
   const f = editing.file;
   $('#ePdfInfo').textContent = !f ? 'なし' : f.kind === 'dir' ? `フォルダ内: ${f.path}` : `アプリ内に保存: ${f.name}`;
-  $('#ePdfOpen').disabled = !f; $('#ePdfDel').disabled = !f; $('#eRead').disabled = !f;
+  $('#ePdfOpen').disabled = !f; $('#ePdfDel').disabled = !f; $('#eRead').disabled = !f && !editing.cloud;
 }
 $('#starPick').addEventListener('click', e => { const n = +e.target.dataset.n; if (!n) return; editing.stars = editing.stars === n ? 0 : n; drawStars(); });
 $('#fEdit').addEventListener('submit', e => {
@@ -595,6 +646,7 @@ $('#dEdit').addEventListener('close', () => {
 $('#eDel').onclick = async () => {
   if (!confirm(`「${editing.title || '(タイトルなし)'}」を削除しますか？\n（フォルダ内の PDF ファイルは消えません）`)) return;
   papers = papers.filter(o => o.id !== editing.id);
+  tomb[editing.id] = Date.now(); kvSet('tomb', tomb);
   if (editing.file?.kind === 'app') await fileDel(editing.id);
   editing = null; $('#dEdit').close(); persist(); render(); toast('削除しました');
 };
@@ -648,10 +700,14 @@ function pdfErr(e){
   if (e.name === 'NotReadableError') return 'PDF を読めません。OneDrive・iCloud・Google ドライブで「クラウドにだけある」状態なら、先にダウンロード（常にこのデバイスに保存）してください';
   return e.message;
 }
-async function pdfBlob(p){
-  const b = p.file.kind === 'dir' ? await getDirFile(p.file.path) : await fileGet(p.id);
-  if (!b) throw new Error('PDF が見つかりません');
-  return b;
+async function pdfBlob(p, {local = false} = {}){
+  let err;
+  if (p.file){
+    try { const b = p.file.kind === 'dir' ? await getDirFile(p.file.path) : await fileGet(p.id); if (b) return b; }
+    catch (e) { err = e; }
+  }
+  if (!local && p.cloud && syncReady()) return cloudBlob(p);
+  throw err || new Error('PDF が見つかりません' + (p.cloud ? '（「☁️ 同期」を設定すると論文倉庫から読めます）' : ''));
 }
 /** PDF の先頭・末尾から DOI らしき文字列を探す（圧縮されていないメタデータに入っていることが多い） */
 async function doiFromPdf(file){
@@ -968,7 +1024,7 @@ thrust = 推力
 micro aerial vehicle (MAV) = 超小型飛行体（MAV）
 wake capture = 後流捕獲`;
 const HELPER = 'http://127.0.0.1:8789';
-let cfg = {engine: 'code', helper: HELPER, token: '', codeModel: '', key: '', model: 'claude-opus-5-5', gloss: DEFAULT_GLOSS, style: 'である', spent: 0};
+let cfg = {engine: 'code', codeWhere: 'auto', helper: HELPER, token: '', codeModel: '', key: '', model: 'claude-opus-5-5', gloss: DEFAULT_GLOSS, style: 'である', spent: 0};
 async function loadCfg(){ try { Object.assign(cfg, (await kvGet('claude')) || {}); } catch {} }
 const saveCfg = () => kvSet('claude', cfg);
 const ENG_NAME = {code: 'Claude Code（この PC）', web: 'claude.ai', api: 'API キー'};
@@ -978,7 +1034,7 @@ function drawEng(){
 }
 function drawCfg(){
   document.querySelectorAll('input[name=eng]').forEach(r => r.checked = r.value === cfg.engine);
-  $('#cTok').value = cfg.token; $('#cCodeModel').value = cfg.codeModel; $('#cHelper').value = cfg.helper;
+  $('#cTok').value = cfg.token; $('#cCodeModel').value = cfg.codeModel; $('#cHelper').value = cfg.helper; $('#cWhere').value = cfg.codeWhere; $('#cRemoteOut').textContent = '';
   $('#cKey').value = cfg.key; $('#cModel').value = cfg.model; $('#cGloss').value = cfg.gloss; $('#cStyle').value = cfg.style;
   $('#cSpent').textContent = `API キーで使った合計（この端末）: 約 ${Math.round(cfg.spent * YEN).toLocaleString()} 円（$${cfg.spent.toFixed(3)}）`;
   $('#cTestOut').textContent = $('#cTestCodeOut').textContent = '';
@@ -986,7 +1042,7 @@ function drawCfg(){
 }
 function readCfg(){
   cfg.engine = document.querySelector('input[name=eng]:checked')?.value || 'code';
-  cfg.token = $('#cTok').value.trim(); cfg.codeModel = $('#cCodeModel').value; cfg.helper = $('#cHelper').value.trim().replace(/\/+$/, '') || HELPER;
+  cfg.token = $('#cTok').value.trim(); cfg.codeModel = $('#cCodeModel').value; cfg.codeWhere = $('#cWhere').value; rd.target = ''; cfg.helper = $('#cHelper').value.trim().replace(/\/+$/, '') || HELPER;
   cfg.key = $('#cKey').value.trim(); cfg.model = $('#cModel').value; cfg.gloss = $('#cGloss').value.trim(); cfg.style = $('#cStyle').value;
 }
 document.querySelectorAll('input[name=eng]').forEach(r => r.onchange = drawEng);
@@ -1006,11 +1062,225 @@ $('#cTestCode').onclick = async () => {
   try {
     const s = await helperFetch('/status');
     const j = await s.json();
-    $('#cTestCodeOut').textContent = j.claude ? `✓ つながりました（${j.claudeVersion || 'Claude Code'}）` : '△ 中継は動いていますが、claude コマンドが見つかりません（Claude Code を入れてください）';
+    $('#cTestCodeOut').textContent = j.claude ? `✓ つながりました（${j.claudeVersion || 'Claude Code'}）` + (j.remote?.enabled ? '・家からの依頼も受付中' : '') : '△ 中継は動いていますが、claude コマンドが見つかりません（Claude Code を入れてください）';
     saveCfg();
   } catch (e) { $('#cTestCodeOut').textContent = '✗ ' + e.message; }
 };
 
+/* ---------- どこでも同期（自分の非公開 GitHub リポジトリ = 論文倉庫） ---------- */
+let sync = {repo: '', token: '', pdfs: true, last: 0, state: ''};
+let tomb = {};        // 消した文献 {id: 消した時刻}（ほかの端末でも消すため）
+let syncing = null, syncTimer = null, lastAuto = 0;
+const syncReady = () => !!(sync.repo && sync.token);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function b64enc(buf){
+  const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf); let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+const utf8b64 = str => b64enc(new TextEncoder().encode(str));
+const b64utf8 = b => new TextDecoder().decode(Uint8Array.from(atob(String(b).replace(/\s/g, '')), c => c.charCodeAt(0)));
+async function gh(path, {method = 'GET', body, raw = false} = {}){
+  let res;
+  try {
+    res = await fetch(`https://api.github.com/repos/${sync.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
+      method, cache: 'no-store', body: body ? JSON.stringify(body) : undefined,
+      headers: {Authorization: 'Bearer ' + sync.token, Accept: raw ? 'application/vnd.github.raw' : 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28', ...(body ? {'Content-Type': 'application/json'} : {})}});
+  } catch { throw new Error('GitHub につながりません（ネットワークを確認）'); }
+  if (res.status === 404) return null;
+  if (res.status === 401) throw new Error('論文倉庫のトークンが正しくないか、期限切れです（☁️ 同期 で入れ直す）');
+  if (res.status === 403) throw new Error('論文倉庫に書く権限がありません（トークンの Contents を Read and write に）');
+  if (!res.ok){ const e = new Error(`GitHub のエラー ${res.status}: ${(await res.json().catch(() => ({}))).message || ''}`); e.status = res.status; throw e; }
+  return raw ? res.arrayBuffer() : res.json();
+}
+async function ghPut(path, b64, sha, message = 'bunken'){
+  const r = await gh(path, {method: 'PUT', body: sha ? {message, content: b64, sha} : {message, content: b64}});
+  return r?.content?.sha;
+}
+async function ghPutNew(path, b64, message){ // すでにあれば何もしない
+  try { await ghPut(path, b64, null, message); } catch (e) { if (e.status !== 422) throw e; }
+}
+async function ghText(path){
+  const m = await gh(path); if (!m) return null;
+  return {sha: m.sha, text: m.content ? b64utf8(m.content) : new TextDecoder().decode(await gh(path, {raw: true}))};
+}
+function setSync(state){ sync.state = state; $('#sState').textContent = state; drawSyncBtn(); renderInfo(); }
+function drawSyncBtn(){ $('#bSync').textContent = syncReady() ? (syncing ? '☁️ 同期中…' : '☁️ 同期') : '☁️ 同期'; $('#bSync').classList.toggle('primary', false); }
+async function saveSync(){ await kvSet('sync', {repo: sync.repo, token: sync.token, pdfs: sync.pdfs, last: sync.last}); }
+
+/** 倉庫の一覧を手元に取り込む。手元だけの情報（PDF の場所・読んだページ）は残す */
+function mergeRemote(remote){
+  let changed = false;
+  for (const [id, t] of Object.entries(remote.deleted || {})) if (!(tomb[id] >= t)) tomb[id] = t;
+  const n0 = papers.length;
+  papers = papers.filter(p => !(tomb[p.id] >= (p.updated || 0)));
+  if (papers.length !== n0) changed = true;
+  for (const raw of remote.papers || []){
+    if (tomb[raw.id] >= (raw.updated || 0)) continue;
+    const i = papers.findIndex(o => o.id === raw.id);
+    if (i < 0){ papers.push(Object.assign(blank(), raw, {file: null})); changed = true; continue; }
+    const L = papers[i], rp = raw.ai?.pages || {}, lp = L.ai?.pages || {};
+    if ((raw.updated || 0) > (L.updated || 0)){
+      papers[i] = Object.assign(blank(), raw, {file: L.file, lastPage: L.lastPage, opened: L.opened, cloud: raw.cloud || L.cloud,
+        ai: raw.ai || L.ai ? {...(L.ai || {}), ...(raw.ai || {}), pages: {...lp, ...rp}} : null});
+      changed = true;
+    } else {
+      if (!L.cloud && raw.cloud){ L.cloud = raw.cloud; changed = true; }
+      const add = Object.keys(rp).filter(k => !(k in lp));
+      if (add.length){ L.ai ||= {summary: '', pages: {}, chat: []}; for (const k of add) L.ai.pages[k] = rp[k]; changed = true; }
+    }
+  }
+  if (rd.p) rd.p = papers.find(o => o.id === rd.p.id) || rd.p;
+  return changed;
+}
+const forCloud = () => papers.map(p => ({...p, file: null, fileName: p.file?.name || p.fileName || ''})).sort((a, b) => a.id < b.id ? -1 : 1);
+async function uploadPdfs(){
+  if (!sync.pdfs) return;
+  const todo = papers.filter(p => p.file && !p.cloud);
+  let i = 0;
+  for (const p of todo){
+    setSync(`PDF を倉庫に送っています ${++i}/${todo.length}`);
+    let blob; try { blob = await pdfBlob(p, {local: true}); } catch { continue; } // 読めないもの（フォルダの許可がない等）は次回
+    if (blob.size > 40e6) continue;
+    const buf = await blob.arrayBuffer(), h = await sha24(buf);
+    await ghPutNew(`pdfs/${h}.pdf`, b64enc(buf), 'bunken: PDF');
+    p.cloud = {hash: h, size: blob.size};
+  }
+}
+function syncNow(quiet = true){
+  if (!syncReady()) return Promise.resolve();
+  if (syncing) return syncing;
+  syncing = (async () => {
+    setSync('同期中…');
+    try {
+      await uploadPdfs();
+      for (let attempt = 0; ; attempt++){
+        const cur = await ghText('library.json');
+        const remote = cur ? JSON.parse(cur.text) : {papers: [], deleted: {}};
+        const changed = mergeRemote(remote);
+        const body = {deleted: tomb, papers: forCloud()};
+        const same = cur && JSON.stringify({deleted: remote.deleted || {}, papers: remote.papers || []}) === JSON.stringify(body);
+        if (changed){ await kvSet('papers', papers); await kvSet('tomb', tomb); render(); if (rd.p){ drawTr(); drawSum(); drawQa(); } }
+        if (same) break;
+        try {
+          await ghPut('library.json', utf8b64(JSON.stringify({app: 'bunken', version: 1, saved: new Date().toISOString(), ...body})), cur?.sha, 'bunken: 一覧');
+          break;
+        } catch (e) { if (!(e.status === 409 || e.status === 422) || attempt >= 3) throw e; } // ほかの端末と同時 → 読み直して再挑戦
+      }
+      await kvSet('papers', papers);
+      sync.last = Date.now(); await saveSync();
+      setSync(`同期済み（${new Date(sync.last).toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'})}）・${sync.repo}`);
+    } catch (e) {
+      setSync('✗ 同期できません: ' + e.message);
+      if (!quiet) toast(e.message, 5000);
+    } finally { syncing = null; drawSyncBtn(); }
+  })();
+  drawSyncBtn();
+  return syncing;
+}
+function scheduleSync(){ if (!syncReady()) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(true), 4000); }
+async function cloudBlob(p){
+  const key = 'cloud:' + p.cloud.hash;
+  const c = await fileGet(key); if (c) return c;
+  toast('論文倉庫から PDF を取ってきています…', 4000);
+  const buf = await gh(`pdfs/${p.cloud.hash}.pdf`, {raw: true});
+  if (!buf) throw new Error('論文倉庫に PDF がありません（PDF のある端末で同期してください）');
+  const blob = new Blob([buf], {type: 'application/pdf'});
+  await fileSet(key, blob);
+  return blob;
+}
+// 画面
+$('#bSync').onclick = () => {
+  $('#sRepo').value = sync.repo; $('#sTok').value = sync.token; $('#sPdfs').checked = sync.pdfs; $('#sPaste').value = '';
+  $('#sState').textContent = sync.state || (syncReady() ? '設定済み' : 'まだ設定されていません');
+  $('#dSync').showModal();
+};
+$('#sPaste').addEventListener('input', () => {
+  const m = /bunken-sync:([\w.-]+\/[\w.-]+):(\S+)/.exec($('#sPaste').value);
+  if (m){ $('#sRepo').value = m[1]; $('#sTok').value = m[2]; toast('設定を読み取りました。「保存して同期」を押してください'); }
+});
+$('#sSave').onclick = async () => {
+  const repo = $('#sRepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$|\/$/g, '');
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return toast('論文倉庫は「ユーザー名/リポジトリ名」の形で入れてください');
+  if (!$('#sTok').value.trim()) return toast('トークンを入れてください');
+  sync.repo = repo; sync.token = $('#sTok').value.trim(); sync.pdfs = $('#sPdfs').checked;
+  await saveSync(); await syncNow(false);
+  if (!sync.state.startsWith('✗')){ $('#dSync').close(); toast('同期しました'); }
+};
+$('#sNow').onclick = () => syncNow(false);
+$('#sCopy').onclick = () => syncReady() ? copyText(`bunken-sync:${sync.repo}:${sync.token}`, '設定をコピーしました（自分の端末にだけ渡してください）') : toast('先に設定してください');
+$('#sOff').onclick = async () => {
+  if (!confirm('この端末の同期をやめますか？（論文倉庫の中身は消えません）')) return;
+  sync = {repo: '', token: '', pdfs: true, last: 0, state: ''}; await saveSync(); setSync('まだ設定されていません');
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && syncReady() && Date.now() - lastAuto > 30000){ lastAuto = Date.now(); syncNow(true); }
+});
+
+/* ---------- 大学の Mac の Claude Code に、論文倉庫経由で頼む ---------- */
+async function remoteAsk({prompt, pages = '', usePdf = true, session = '', onText}){
+  if (!syncReady()) throw new Error('家から大学の Mac に頼むには、先に「☁️ 同期」を設定してください');
+  let hash = '';
+  if (usePdf){
+    hash = rd.hash ||= await sha24(rd.buf);
+    if (rd.p.cloud?.hash !== hash){
+      toast('PDF を論文倉庫に送っています…');
+      await ghPutNew(`pdfs/${hash}.pdf`, b64enc(rd.buf), 'bunken: PDF');
+      rd.p.cloud = {hash, size: rd.buf.byteLength}; persist();
+    }
+  }
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  await ghPut(`jobs/${id}.json`, utf8b64(JSON.stringify({hash, pages: String(pages || ''), prompt, session, system: systemPrompt(), model: cfg.codeModel, created: Date.now()})), null, 'bunken: 依頼');
+  onText?.('');
+  toast('大学の Mac に頼みました（返事まで 30 秒〜数分）', 4000);
+  const t0 = Date.now(); let taken = false;
+  for (;;){
+    await sleep(3000);
+    const m = await gh(`results/${id}.json`);
+    if (m){
+      const r = JSON.parse(b64utf8(m.content));
+      if (r.status === 'running'){ taken = true; continue; }
+      gh(`results/${id}.json`, {method: 'DELETE', body: {message: 'bunken: 受け取り', sha: m.sha}}).catch(() => {});
+      if (r.status === 'error') throw new Error('大学の Mac: ' + r.error);
+      if (r.error) throw new Error('大学の Mac の Claude Code: ' + (r.text || 'エラー'));
+      return {text: r.text, session: r.session};
+    }
+    if (!taken && Date.now() - t0 > 60000){
+      const j = await gh(`jobs/${id}.json`);
+      if (j){
+        await gh(`jobs/${id}.json`, {method: 'DELETE', body: {message: 'bunken: 取り下げ', sha: j.sha}}).catch(() => {});
+        throw new Error('大学の Mac が依頼を受け取りません。Mac で中継（start-mac.command）が動いていて、⚙︎ Claude の「この PC を家・スマホから使えるようにする」を済ませたか確かめてください');
+      }
+      taken = true; // 依頼が消えている = 受け取られた
+    }
+    if (Date.now() - t0 > 15 * 60000) throw new Error('大学の Mac から 15 分返事がありません');
+  }
+}
+/** この端末に中継があればそれを、なければ論文倉庫経由で大学の Mac を使う */
+async function codeTarget(){
+  if (cfg.codeWhere === 'local' || cfg.codeWhere === 'remote') return cfg.codeWhere;
+  if (rd.target) return rd.target;
+  try {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 1500);
+    await fetch(cfg.helper + '/status', {signal: c.signal, headers: {'x-bunken-token': cfg.token}}); clearTimeout(t);
+    rd.target = 'local';
+  } catch { rd.target = syncReady() ? 'remote' : 'local'; }
+  return rd.target;
+}
+async function codeRun(opts){ return (await codeTarget()) === 'remote' ? remoteAsk(opts) : codeAsk(opts); }
+
+$('#cRemoteOn').onclick = async () => {
+  readCfg();
+  if (!syncReady()) return $('#cRemoteOut').textContent = '✗ 先に「☁️ 同期」を設定してください';
+  $('#cRemoteOut').textContent = '設定しています…';
+  try {
+    const r = await helperFetch('/remote', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({repo: sync.repo, token: sync.token, enabled: true})});
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+    $('#cRemoteOut').textContent = '✓ この PC が家・スマホからの依頼を受け付けるようになりました（中継を起動している間だけ）';
+    saveCfg();
+  } catch (e) { $('#cRemoteOut').textContent = '✗ ' + e.message; }
+};
 /* ---------- Claude Code（この PC の中継経由。追加料金なし） ---------- */
 async function helperFetch(path, opt = {}){
   let res;
@@ -1061,10 +1331,18 @@ function manualAsk({prompt, withPdf}){
   $('#mPrompt').value = prompt; $('#mReply').value = '';
   $('#mStepPdf').classList.toggle('hide', !withPdf); $('#mStepCont').classList.toggle('hide', withPdf);
   copyText(prompt, '依頼文をコピーしました');
+  const f = shareFile();
+  $('#mShare').classList.toggle('hide', !(navigator.canShare && f && navigator.canShare({files: [f]})));
   $('#dManual').showModal();
   return new Promise((res, rej) => { manualDone = {res, rej}; });
 }
 $('#mCopy').onclick = () => copyText($('#mPrompt').value, '依頼文をコピーしました');
+function shareFile(){ return rd.buf ? new File([rd.buf], rd.p.file?.name || rd.p.fileName || 'paper.pdf', {type: 'application/pdf'}) : null; }
+$('#mShare').onclick = async () => {
+  const withPdf = !$('#mStepPdf').classList.contains('hide'), f = shareFile();
+  try { await navigator.share(withPdf && f ? {files: [f], text: $('#mPrompt').value} : {text: $('#mPrompt').value}); }
+  catch (e) { if (e.name !== 'AbortError') toast('共有できません: ' + e.message); }
+};
 $('#mOpen').onclick = () => window.open('https://claude.ai/new', '_blank');
 $('#mPdf').onclick = () => {
   const a = document.createElement('a'); a.href = rd.url; a.download = rd.p.file?.name || 'paper.pdf'; a.click();
@@ -1096,18 +1374,18 @@ async function ai({prompt, pages = '', usePdf = true, chat = null, effort = 'med
   if (chat){
     let session = chat.length > 1 ? p.ai.codeSession || '' : '';
     let r;
-    try { r = await codeAsk({prompt, session, onText}); }
+    try { r = await codeRun({prompt, session, onText}); }
     catch (e) {
       if (!session) throw e;
       // 前の会話が見つからない（別の PC など）→ これまでのやりとりを付けて最初から
       const hist = chat.slice(0, -1).map(c => (c.role === 'user' ? '質問: ' : '答え: ') + c.text).join('\n\n');
-      r = await codeAsk({prompt: `これまでのやりとり:\n${hist}\n\n新しい質問: ${prompt}`, onText});
+      r = await codeRun({prompt: `これまでのやりとり:\n${hist}\n\n新しい質問: ${prompt}`, onText});
     }
     p.ai.codeSession = r.session;
     return {text: r.text, note: 'Claude Code（追加料金なし）'};
   }
-  const r = await codeAsk({prompt, pages, usePdf, onText});
-  return {text: r.text, note: 'Claude Code（追加料金なし）'};
+  const r = await codeRun({prompt, pages, usePdf, onText});
+  return {text: r.text, note: (rd.target === 'remote' || cfg.codeWhere === 'remote' ? '大学の Mac の ' : '') + 'Claude Code（追加料金なし）'};
 }
 function drawEngNote(){
   if (!rd.p) return;
@@ -1222,6 +1500,8 @@ async function openReader(p){
   $('#rPages').textContent = rd.pages || '?';
   $('#reader').classList.remove('hide'); document.body.style.overflow = 'hidden';
   $('#qaIn').placeholder = `この論文について質問（例: 迎角の定義は？ 図3は何を示している？）。${MOD}+Enter で送信`;
+  rd.target = '';
+  if (/Android/i.test(navigator.userAgent)) document.querySelector('.seg [data-pane="ai"]').click();
   rd.page = 0; goPage(p.lastPage || 1, true);
   drawSum(); drawQa(); setTab(rd.tab); drawEngNote();
 }
@@ -1234,6 +1514,7 @@ function closeReader(silent){
   if (!silent) render();
 }
 $('#rClose').onclick = () => closeReader();
+$('#rOpen').onclick = () => { const w = window.open(rd.url + '#page=' + rd.page, '_blank'); if (!w) location.href = rd.url; };
 function goPage(n, first){
   n = Math.max(1, Math.round(+n || 1)); if (rd.pages) n = Math.min(n, rd.pages);
   if (n === rd.page && !first) return;
@@ -1399,11 +1680,13 @@ document.addEventListener('keydown', e => {
     dirHandle = (await kvGet('dir')) || null;
     $('#fsAuto').checked = !!(await kvGet('autoSave'));
     await loadCfg(); $('#trAuto').checked = !!(await kvGet('trAuto'));
+    Object.assign(sync, (await kvGet('sync')) || {}); tomb = (await kvGet('tomb')) || {};
     const v = await kvGet('view'); if (v){ $('#fStatus').value = v.status || ''; $('#fSort').value = v.sort || 'added'; }
   } catch (e) { toast('読み込みに失敗: ' + e.message); }
   render();
   // 前回の許可が残っていれば（Chrome の「毎回許可する」）、起動時に新しい PDF を探す
   try { if (dirHandle && await dirHandle.queryPermission({mode: 'read'}) === 'granted') await scanFolder(true); } catch {}
+  drawSyncBtn(); if (syncReady()){ lastAuto = Date.now(); syncNow(true); }
 })();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 </script>

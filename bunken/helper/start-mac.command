@@ -9,4 +9,5 @@ if ! command -v python3 >/dev/null 2>&1; then
   echo "❌ python3 がありません。ターミナルで  xcode-select --install  を実行してから、もう一度開いてください。"
   exit 1
 fi
-exec python3 bunken-helper.py
+# 中継が動いている間は Mac をスリープさせない（家から頼まれたときに受け取れるように）。画面は消えてよい
+exec caffeinate -is python3 bunken-helper.py

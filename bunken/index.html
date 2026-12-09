@@ -141,6 +141,16 @@ table.tbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}
 .mini .m{color:var(--muted);font-size:12px}.mini .one{font-size:12.5px;margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .grow{display:grid;grid-template-columns:minmax(0,130px) 1fr auto auto auto auto;gap:6px;align-items:center;margin-bottom:6px}
 .grow select{width:auto}
+.vrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto auto;gap:6px;align-items:center;margin-bottom:4px}
+.vrow .cnt{font-size:12px;color:var(--muted);white-space:nowrap}
+.vrow.known input[data-k]{opacity:.6}
+@media (max-width:560px){.vrow{grid-template-columns:1fr 1fr auto auto}.vrow .cnt{display:none}}
+.flash{border:1px solid var(--line);border-radius:12px;padding:28px 16px;text-align:center;margin:8px 0}
+.flash .en{font-size:22px;font-weight:700}.flash .ja{font-size:18px;margin-top:10px;min-height:1.5em}
+.flash .from{font-size:12px;color:var(--muted);margin-top:8px}
+.jaopt label{display:block;margin:6px 0}
+.note{font-size:13px;color:var(--muted);margin:6px 0}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
 @media (max-width:560px){.grow{grid-template-columns:1fr auto auto auto}.grow .gb,.grow .cnt{display:none}}
 .cone{color:var(--ink)!important;font-size:14.5px!important;line-height:1.7}
 dl.cardv{margin:0;font-size:13px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
@@ -184,6 +194,7 @@ a.btnlink{display:inline-block;background:var(--accent);color:#fff;border-radius
     <select id="fGenre" aria-label="ジャンル"><option value="">すべてのジャンル</option></select>
     <select id="fView" aria-label="見せ方"><option value="card">カード</option><option value="table">表</option><option value="board">ジャンル別</option></select>
     <button id="bGenres" title="ジャンルの追加・名前・色">🏷 ジャンル</button>
+    <button id="bVocab" title="論文を訳すたびに増える専門用語の一覧（DeepL の用語集にもなります）">📖 用語帳</button>
   </div>
   <div class="chips" id="tagChips"></div>
 </header>
@@ -263,6 +274,46 @@ a.btnlink{display:inline-block;background:var(--accent);color:#fff;border-radius
       <p>Notion のセレクトのように、文献を 1 つのジャンルに分けます。名前や色を変えると、すべての文献に反映されます（ほかの端末にも同期）。「ジャンル別」の見せ方では、カードをドラッグしてジャンルを変えられます。</p>
       <div id="gList"></div>
       <div class="row" style="margin-top:8px"><input id="gNew" placeholder="新しいジャンルの名前" style="flex:1 1 200px;width:auto"><button id="gAdd" class="primary">追加</button></div>
+    </section>
+  </div>
+</dialog>
+
+<!-- 用語帳 -->
+<dialog id="dVocab">
+  <div class="head"><h2>📖 用語帳</h2><button data-close>閉じる</button></div>
+  <div class="body">
+    <section class="box">
+      <p>「PDF を日本語に」で論文を訳すたびに、Claude がその論文の専門用語を選んで、ここに足していきます。ここにある訳し方は DeepL の用語集として使われ、次の論文からはこの訳で統一されます（すでにある用語は Claude に聞き直さないので、使うほどトークンが減ります）。訳を直すと、次からその訳になります。</p>
+      <div class="row"><input id="vQ" placeholder="さがす（英語・日本語）" style="flex:1 1 160px;width:auto">
+        <select id="vSort" aria-label="並べ方"><option value="n">よく出る順</option><option value="new">新しい順</option><option value="abc">ABC 順</option></select>
+        <label class="ck"><input type="checkbox" id="vTodo"> まだ覚えていないものだけ</label></div>
+      <p id="vInfo" class="note"></p>
+      <div id="vList"></div>
+      <div class="row" style="margin-top:8px"><input id="vEn" placeholder="英語（例: leading-edge vortex）" style="flex:1 1 160px;width:auto"><input id="vJa" placeholder="日本語（例: 前縁渦）" style="flex:1 1 120px;width:auto"><button id="vAdd">追加</button></div>
+      <div class="row" style="margin-top:8px"><button id="vFlash" class="primary">🎴 カードで覚える</button><button id="vCsv">CSV で保存</button></div>
+    </section>
+  </div>
+</dialog>
+<dialog id="dFlash">
+  <div class="head"><h2>🎴 用語カード</h2><button data-close>閉じる</button></div>
+  <div class="body">
+    <p class="note" id="fInfo"></p>
+    <div class="flash" id="fCard"><div class="en" id="fEn"></div><div class="ja" id="fJa"></div><div class="from" id="fFrom"></div></div>
+    <div class="row"><button id="fShow" class="primary">答えを見る</button><button id="fOk">覚えた ✓</button><button id="fNg">まだ</button></div>
+  </div>
+</dialog>
+<!-- PDF を日本語に -->
+<dialog id="dJa">
+  <div class="head"><h2>🇯🇵 PDF を日本語に</h2><button data-close>閉じる</button></div>
+  <div class="body">
+    <section class="box jaopt">
+      <p>図・式・ページの形はそのままに、文を日本語に置きかえた PDF を作ります。本文は <b>DeepL</b>、専門用語の選び出しと図の中の文字は <b>Claude</b> が受け持ちます。参考文献と数式は英語のままです。</p>
+      <p id="jaInfo" class="note"></p>
+      <label><input type="checkbox" id="jaTerms" checked> <span id="jaTermsL">新しい専門用語を Claude に訳してもらい、用語帳に足す</span></label>
+      <label><input type="checkbox" id="jaFigs" checked> <span id="jaFigsL">図（画像）の中の英語も Claude に読んでもらう</span></label>
+      <div class="prog hide" id="jaProg"><i></i></div>
+      <p id="jaStep" class="note"></p>
+      <div class="row"><button id="jaGo" class="primary">始める</button></div>
     </section>
   </div>
 </dialog>
@@ -372,7 +423,8 @@ a.btnlink{display:inline-block;background:var(--accent);color:#fff;border-radius
       <div class="tab" id="t-tr">
         <div class="row"><button id="trGo" class="primary">このページを訳す</button>
           <label class="ck"><input type="checkbox" id="trAuto"> ページを変えたら自動で訳す（次のページも先読み）</label>
-          <button id="trDoc" title="DeepL で PDF をまるごと訳す（図・式の位置はそのまま）">PDF まるごと DeepL で訳す</button></div>
+          <button id="trJa" title="DeepL（本文）と Claude（専門用語・図の中の文字）で、形を崩さずに PDF を日本語にする">🇯🇵 PDF を日本語に（DeepL＋Claude）</button>
+          <button id="trDoc" title="DeepL の文書翻訳で PDF をまるごと訳す（DeepL の無料枠を多く使います）">DeepL の文書翻訳で訳す</button></div>
         <div id="trOut" class="md"></div>
       </div>
       <div class="tab hide" id="t-sum">
@@ -532,6 +584,7 @@ a.btnlink{display:inline-block;background:var(--accent);color:#fff;border-radius
 
 <div id="toast"></div>
 
+<script src="pdfja.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -1285,9 +1338,9 @@ function syncNow(quiet = true){
       for (let attempt = 0; ; attempt++){
         const cur = await ghText('library.json');
         const remote = cur ? JSON.parse(cur.text) : {papers: [], deleted: {}};
-        const changed = mergeRemote(remote) | mergeGenres(remote);
-        const body = {deleted: tomb, papers: forCloud(), genres, genresAt};
-        const same = cur && JSON.stringify({deleted: remote.deleted || {}, papers: remote.papers || [], genres: remote.genres, genresAt: remote.genresAt}) === JSON.stringify(body);
+        const changed = mergeRemote(remote) | mergeGenres(remote) | mergeVocab(remote);
+        const body = {deleted: tomb, papers: forCloud(), genres, genresAt, vocab};
+        const same = cur && JSON.stringify({deleted: remote.deleted || {}, papers: remote.papers || [], genres: remote.genres, genresAt: remote.genresAt, vocab: remote.vocab || []}) === JSON.stringify(body);
         if (changed){ await kvSet('papers', papers); await kvSet('tomb', tomb); render(); if (rd.p){ drawTr(); drawSum(); drawQa(); } }
         if (same) break;
         try {
@@ -1383,11 +1436,11 @@ async function remoteJob(job, msg, limit = 15 * 60000){
     if (Date.now() - t0 > limit) throw new Error(`大学の Mac から ${Math.round(limit / 60000)} 分返事がありません`);
   }
 }
-async function remoteAsk({prompt, pages = '', usePdf = true, session = '', onText}){
+async function remoteAsk({prompt, pages = '', usePdf = true, session = '', onText, images}){
   if (!syncReady()) throw new Error('家から大学の Mac に頼むには、先に「☁️ 同期」を設定してください');
   const hash = usePdf ? await ensureCloudPdf() : '';
   onText?.('');
-  const r = await remoteJob({hash, pages: String(pages || ''), prompt, session, system: systemPrompt(), model: cfg.codeModel}, '大学の Mac に頼みました（返事まで 30 秒〜数分）');
+  const r = await remoteJob({hash, pages: String(pages || ''), prompt, session, system: systemPrompt(), model: cfg.codeModel, ...(images?.length ? {images} : {})}, '大学の Mac に頼みました（返事まで 30 秒〜数分）');
   if (r.error) throw new Error('大学の Mac の Claude Code: ' + (r.text || 'エラー'));
   return {text: r.text, session: r.session};
 }
@@ -1429,9 +1482,9 @@ async function sha24(buf){
   return [...d].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 24);
 }
 /** 中継に頼む。戻り値 {text, session} */
-async function codeAsk({prompt, pages = '', usePdf = true, session = '', onText}){
+async function codeAsk({prompt, pages = '', usePdf = true, session = '', onText, images}){
   const hash = usePdf ? (rd.hash ||= await sha24(rd.buf)) : '';
-  const body = () => JSON.stringify({hash, pages: String(pages || ''), prompt, session, system: systemPrompt(), model: cfg.codeModel});
+  const body = () => JSON.stringify({hash, pages: String(pages || ''), prompt, session, system: systemPrompt(), model: cfg.codeModel, ...(images?.length ? {images} : {})});
   let res = await helperFetch('/ask', {method: 'POST', headers: {'content-type': 'application/json'}, body: body()});
   if (res.status === 409){ // 中継にまだ PDF がない → 送ってからもう一度
     const up = await helperFetch('/pdf', {method: 'POST', headers: {'content-type': 'application/pdf'}, body: rd.buf});
@@ -2039,24 +2092,25 @@ let browserTr = null, dlLocal = {v: false, at: 0};
 /** この端末の中継に DeepL のキーが入っているか（1 分覚えておく） */
 async function localDeepl(){
   if (Date.now() - dlLocal.at < 60000) return dlLocal.v;
-  let v = false;
+  let v = false, ver = 0;
   try {
     const c = new AbortController(); const t = setTimeout(() => c.abort(), 1500);
     const r = await fetch(cfg.helper + '/status?quick=1', {signal: c.signal, headers: {'x-bunken-token': cfg.token}}); clearTimeout(t);
-    if (r.ok) v = !!(await r.json()).deepl;
+    if (r.ok){ const j = await r.json(); v = !!j.deepl; ver = +j.version || 0; }
   } catch {}
-  dlLocal = {v, at: Date.now()};
+  dlLocal = {v, ver, at: Date.now()};
   return v;
 }
-async function deeplTexts(texts){
+async function deeplTexts(texts, {tags = false} = {}){
   if (await localDeepl()){
-    const r = await helperFetch('/deepl/text', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({texts, gloss: cfg.gloss})});
+    if (tags && dlLocal.ver < 4) throw new Error('この PC の中継が古い版です。研究ツール集のフォルダを最新にして（Mac はメニューバーの「最新版にアップデート…」）、中継を起動し直してください');
+    const r = await helperFetch('/deepl/text', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({texts, gloss: glossText(), tags})});
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'DeepL のエラー ' + r.status);
     return {texts: j.texts, note: 'DeepL'};
   }
   if (syncReady()){
-    const r = await remoteJob({type: 'deepl', texts, gloss: cfg.gloss}, '大学の Mac の DeepL に頼みました（10 秒ほど）');
+    const r = await remoteJob({type: 'deepl', texts, gloss: glossText(), tags}, '大学の Mac の DeepL に頼みました（10 秒〜1 分）');
     return {texts: r.texts, note: '大学の Mac の DeepL'};
   }
   throw new Error('DeepL を使うには、この PC で中継を起動して API キーを入れるか、「☁️ 同期」で大学の Mac を使えるようにしてください');
@@ -2161,7 +2215,10 @@ async function jaBlob(p){
 function drawLang(){
   $('#rLang').classList.toggle('hide', !rd.p?.ja);
   document.querySelectorAll('#rLang button').forEach(b => b.classList.toggle('on', b.dataset.lang === (rd.lang || 'en')));
-  $('#trDoc').textContent = rd.p?.ja ? 'DeepL の訳 PDF を見る' : 'PDF まるごと DeepL で訳す';
+  const pj = rd.p?.ja?.by === 'pdfja';
+  $('#rLang [data-lang="ja"]').textContent = rd.p?.ja ? (pj ? '日本語' : '訳（DeepL）') : '訳';
+  $('#trDoc').textContent = rd.p?.ja && !pj ? 'DeepL の訳 PDF を見る' : 'DeepL の文書翻訳で訳す';
+  $('#trJa').textContent = pj ? '🇯🇵 日本語の PDF を作り直す' : '🇯🇵 PDF を日本語に（DeepL＋Claude）';
 }
 async function showLang(l){
   if (l === 'ja' && !rd.jaUrl){
@@ -2174,7 +2231,7 @@ async function showLang(l){
 document.querySelectorAll('#rLang button').forEach(b => b.onclick = () => showLang(b.dataset.lang));
 $('#trDoc').onclick = async () => {
   const p = rd.p;
-  if (p.ja) return showLang('ja');
+  if (p.ja && p.ja.by !== 'pdfja') return showLang('ja');
   if (cfg.qt === 'browser' || cfg.qt === 'web') return toast('PDF まるごとの訳は DeepL（API キー）だけでできます');
   if (!confirm('この論文の PDF を DeepL でまるごと訳します（図や式の位置はそのまま、文だけ日本語になります）。\nDeepL の無料枠を 1 本で 5 万字ぶん使い、数分かかります。続けますか？')) return;
   const b = $('#trDoc'); b.disabled = true; b.textContent = 'DeepL が PDF を訳しています（数分）…';
@@ -2182,7 +2239,7 @@ $('#trDoc').onclick = async () => {
     const hash = rd.hash ||= await sha24(rd.buf);
     let blob;
     if (await localDeepl()){
-      const go = () => helperFetch('/deepl/doc', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({hash, gloss: cfg.gloss})});
+      const go = () => helperFetch('/deepl/doc', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({hash, gloss: glossText()})});
       let res = await go();
       if (res.status === 409){ await helperFetch('/pdf', {method: 'POST', headers: {'content-type': 'application/pdf'}, body: rd.buf}); res = await go(); }
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'DeepL のエラー ' + res.status);
@@ -2190,16 +2247,221 @@ $('#trDoc').onclick = async () => {
 
     } else if (syncReady()){
       await ensureCloudPdf();
-      await remoteJob({type: 'deepl-doc', hash, gloss: cfg.gloss}, '大学の Mac の DeepL に PDF の訳を頼みました（数分）', 30 * 60000);
+      await remoteJob({type: 'deepl-doc', hash, gloss: glossText()}, '大学の Mac の DeepL に PDF の訳を頼みました（数分）', 30 * 60000);
       const buf = await gh(`pdfs/${hash}-ja.pdf`, {raw: true});
       if (!buf) throw new Error('訳した PDF が論文倉庫に見つかりません');
       blob = new Blob([buf], {type: 'application/pdf'});
     } else throw new Error('DeepL を使うには、この PC で中継を起動して API キーを入れるか、「☁️ 同期」で大学の Mac を使えるようにしてください');
     await fileSet('ja:' + hash, blob);
+    if (rd.jaUrl){ URL.revokeObjectURL(rd.jaUrl); rd.jaUrl = ''; }
     p.ja = {hash, at: Date.now(), up: !(await localDeepl())}; p.updated = Date.now(); persist(); // 同期のときに倉庫へ送る
     if (rd.p === p){ rd.jaUrl = URL.createObjectURL(blob); showLang('ja'); toast('訳した PDF を表示しました（上の「原文／訳」で切り替え）', 4000); }
   } catch (e) { toast(e.message, 6000); }
   finally { b.disabled = false; drawLang(); }
+};
+
+/* ---------- 用語帳（訳すたびに増える専門用語。DeepL の用語集にもなる） ---------- */
+let vocab = [], vocabAt = 0;
+const vkey = en => String(en || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const liveVocab = () => vocab.filter(v => !v.del);
+function saveVocab(){ vocabAt = Date.now(); kvSet('vocab', {list: vocab, at: vocabAt}); scheduleSync(); }
+/** 用語を足す。新しく足したら true */
+function addTerm(en, ja, {paper = '', by = 'claude'} = {}){
+  en = String(en || '').replace(/\s+/g, ' ').trim(); ja = String(ja || '').replace(/\s+/g, ' ').trim();
+  if (!en || !ja || en.length > 80 || ja.length > 60 || /[\t=\n]/.test(en + ja) || vkey(en) === vkey(ja)) return false;
+  const v = vocab.find(x => vkey(x.en) === vkey(en));
+  if (v && !v.del){ if (paper && !v.papers.includes(paper)){ v.papers.push(paper); v.at = Date.now(); } return false; }
+  const nv = {en, ja, papers: paper ? [paper] : [], at: Date.now(), added: Date.now(), by, known: false};
+  if (v) Object.assign(v, nv, {del: false}); else vocab.push(nv);
+  return true;
+}
+function mergeVocab(remote){
+  if (!Array.isArray(remote.vocab)) return false;
+  let ch = false;
+  for (const r of remote.vocab){
+    if (!r || !r.en) continue;
+    const i = vocab.findIndex(x => vkey(x.en) === vkey(r.en));
+    if (i < 0){ vocab.push(r); ch = true; }
+    else if ((r.at || 0) > (vocab[i].at || 0)){ vocab[i] = {...r, papers: [...new Set([...(vocab[i].papers || []), ...(r.papers || [])])]}; ch = true; }
+  }
+  if (ch) kvSet('vocab', {list: vocab, at: vocabAt});
+  return ch;
+}
+/** DeepL に渡す用語集（⚙︎ 設定の用語集が優先、その後に用語帳） */
+function glossText(){
+  const seen = new Set(), lines = [];
+  for (const l of String(cfg.gloss || '').split('\n')){ const i = l.indexOf('='); if (i <= 0) continue; const a = l.slice(0, i).trim(), b = l.slice(i + 1).trim(); if (a && b && !seen.has(vkey(a))){ seen.add(vkey(a)); lines.push(`${a} = ${b}`); } }
+  for (const v of liveVocab()) if (!seen.has(vkey(v.en))){ seen.add(vkey(v.en)); lines.push(`${v.en} = ${v.ja}`); }
+  return lines.join('\n');
+}
+function knownTerms(){
+  const s = new Set(liveVocab().map(v => vkey(v.en)));
+  for (const l of String(cfg.gloss || '').split('\n')){ const a = l.split('=')[0]; if (l.includes('=')){ s.add(vkey(a)); s.add(vkey(a.replace(/\s*\([^)]*\)\s*/g, ''))); } }
+  return s;
+}
+function drawVocab(){
+  const q = $('#vQ').value.trim().toLowerCase(), todo = $('#vTodo').checked, sort = $('#vSort').value;
+  let list = liveVocab().map(v => ({v, i: vocab.indexOf(v)}));
+  if (q) list = list.filter(({v}) => (v.en + ' ' + v.ja).toLowerCase().includes(q));
+  if (todo) list = list.filter(({v}) => !v.known);
+  list.sort((a, b) => sort === 'abc' ? a.v.en.localeCompare(b.v.en) : sort === 'new' ? (b.v.added || 0) - (a.v.added || 0) : (b.v.papers.length - a.v.papers.length) || a.v.en.localeCompare(b.v.en));
+  const all = liveVocab();
+  $('#vInfo').textContent = `${all.length} 語（覚えた ${all.filter(v => v.known).length} 語）。⚙︎ 設定の用語集 ${String(cfg.gloss || '').split('\n').filter(l => l.includes('=')).length} 語とあわせて DeepL に渡します。`;
+  $('#vList').innerHTML = list.slice(0, 500).map(({v, i}) => `<div class="vrow${v.known ? ' known' : ''}" data-i="${i}">
+    <input data-k="en" value="${esc(v.en)}" aria-label="英語"><input data-k="ja" value="${esc(v.ja)}" aria-label="日本語">
+    <span class="cnt" title="${esc(v.papers.map(id => papers.find(p => p.id === id)?.title || '').filter(Boolean).join('\n'))}">${v.papers.length} 本</span>
+    <label class="ck" title="覚えた"><input type="checkbox" data-known${v.known ? ' checked' : ''}>✓</label>
+    <button data-del class="danger" title="削除">✕</button></div>`).join('') || '<p class="note">まだありません。論文を「🇯🇵 PDF を日本語に」で訳すと増えていきます。</p>';
+}
+$('#bVocab').onclick = () => { drawVocab(); $('#dVocab').showModal(); };
+for (const id of ['#vQ', '#vSort', '#vTodo']) $(id).addEventListener('input', drawVocab);
+$('#vList').addEventListener('change', e => {
+  const row = e.target.closest('.vrow'); if (!row) return;
+  const v = vocab[+row.dataset.i];
+  if (e.target.dataset.k){
+    const nv = e.target.value.replace(/\s+/g, ' ').trim();
+    if (!nv || /[\t=]/.test(nv) || (e.target.dataset.k === 'en' && vocab.some(x => x !== v && !x.del && vkey(x.en) === vkey(nv)))){ toast('その形では入れられません（空・「=」・同じ英語）'); e.target.value = v[e.target.dataset.k]; return; }
+    if (e.target.dataset.k === 'en' && vkey(nv) !== vkey(v.en)){ vocab.push({...v, del: true, at: Date.now()}); }
+    v[e.target.dataset.k] = nv; v.by = 'me';
+  }
+  if (e.target.matches('[data-known]')) v.known = e.target.checked;
+  v.at = Date.now(); saveVocab(); drawVocab();
+});
+$('#vList').addEventListener('click', e => {
+  if (!e.target.closest('[data-del]')) return;
+  const v = vocab[+e.target.closest('.vrow').dataset.i];
+  Object.assign(v, {del: true, at: Date.now()}); saveVocab(); drawVocab();
+});
+$('#vAdd').onclick = () => {
+  if (!addTerm($('#vEn').value, $('#vJa').value, {by: 'me'})) return toast('英語と日本語を入れてください（同じ英語がすでにあるときは、一覧で直してください）');
+  $('#vEn').value = $('#vJa').value = ''; saveVocab(); drawVocab();
+};
+$('#vCsv').onclick = () => download('用語帳.csv', '﻿英語,日本語,論文数,覚えた\n' + liveVocab().map(v => [v.en, v.ja, v.papers.length, v.known ? '○' : ''].map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
+// 🎴 カード: 覚えていない語を、よく出る順に少しまぜて出す
+let flash = {list: [], i: 0};
+function drawFlash(){
+  const v = flash.list[flash.i];
+  $('#fInfo').textContent = v ? `${flash.i + 1} / ${flash.list.length}（覚えていない語から、よく出る順）` : '';
+  $('#fEn').textContent = v ? v.en : 'ぜんぶ覚えました 🎉';
+  $('#fJa').textContent = ''; $('#fFrom').textContent = '';
+  for (const id of ['#fShow', '#fOk', '#fNg']) $(id).disabled = !v;
+}
+$('#vFlash').onclick = () => {
+  const l = liveVocab().filter(v => !v.known).sort((a, b) => b.papers.length - a.papers.length + (Math.random() - 0.5) * 2);
+  flash = {list: l.slice(0, 30), i: 0}; drawFlash(); $('#dFlash').showModal();
+};
+$('#fShow').onclick = () => {
+  const v = flash.list[flash.i]; if (!v) return;
+  $('#fJa').textContent = v.ja;
+  $('#fFrom').textContent = v.papers.map(id => papers.find(p => p.id === id)?.title).filter(Boolean).slice(0, 2).map(t => '出てきた論文: ' + t.slice(0, 60)).join('\n');
+};
+$('#fOk').onclick = () => { const v = flash.list[flash.i]; if (v){ v.known = true; v.at = Date.now(); saveVocab(); } flash.i++; drawFlash(); };
+$('#fNg').onclick = () => { flash.i++; drawFlash(); };
+
+/* ---------- PDF を日本語に（DeepL が本文、Claude が専門用語と図の中の文字） ---------- */
+let jaA = null, jaCands = [], jaFigs = [];
+const bytesB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+/** 大きい図は Claude に見せる前に縮める（トークンを減らす） */
+async function shrinkImg(im, max = 1000){
+  if (Math.max(im.w, im.h) <= max && im.bytes.length < 400000) return im;
+  try {
+    const bmp = await createImageBitmap(new Blob([im.bytes], {type: im.type === 'jpeg' ? 'image/jpeg' : 'image/png'}));
+    const sc = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    return {type: 'jpeg', bytes: new Uint8Array(await b.arrayBuffer()), w: c.width, h: c.height};
+  } catch { return im; }
+}
+function jaPrompt(title, cands, nFig){
+  const parts = [`論文「${title || '（題名なし）'}」を日本語の PDF にします。あなたの返事は機械が読むので、次の形の JSON だけを返してください（説明・前置き・コードブロックの印は不要）。`,
+    '{"terms":[["英語","日本語"],...],"figs":{"1":[{"text":"図の中の英語","ja":"日本語","box":[左,上,右,下]}],...}}'];
+  if (cands.length) parts.push(`terms: 下の候補から、この分野（羽ばたき翼・空力・機構・制御など）の専門用語だけを選び、日本の論文で使う訳語をつけてください。一般的な語・人名・雑誌名は入れないでください。候補にない重要な専門用語があれば 10 個まで足してかまいません。略語（MAV など）は「微小飛行体（MAV）」のように略語を残します。\n候補: ${cands.join('; ')}`);
+  else parts.push('terms: 空の配列にしてください。');
+  if (nFig) parts.push(`figs: 図1〜図${nFig}（画像）の中にある英語（軸の名前・凡例・注記・部品名）を、図ごとに挙げて訳してください。box はその文字が画像のどこにあるかで、画像の左上を 0,0、右下を 1000,1000 とした数（文字をちょうど囲む大きさ）。数字・記号・単位・変数名・(a)(b) だけのものは入れないでください。英語がない図は空の配列。`);
+  else parts.push('figs: 空のオブジェクトにしてください。');
+  return parts.join('\n\n');
+}
+function parseJaReply(t){
+  const s = String(t || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('Claude の返事が読めませんでした');
+  return JSON.parse(s.slice(a, b + 1));
+}
+async function jaClaude(title, cands, figs){
+  const imgs = [];
+  for (const f of figs){ let im = null; try { im = PdfJa.figureImage(jaA, f, 1600); } catch {} if (!im) continue; im = await shrinkImg(im); imgs.push({f, ...im}); }
+  if (!cands.length && !imgs.length) return {terms: [], figs: []};
+  const prompt = jaPrompt(title, cands, imgs.length);
+  let text;
+  if (cfg.engine === 'api'){
+    const content = [];
+    imgs.forEach((im, i) => { content.push({type: 'text', text: `図${i + 1}:`}); content.push({type: 'image', source: {type: 'base64', media_type: im.type === 'jpeg' ? 'image/jpeg' : 'image/png', data: bytesB64(im.bytes)}}); });
+    content.push({type: 'text', text: prompt});
+    text = (await claude({messages: [{role: 'user', content}], effort: 'low', maxTokens: 16000})).text;
+  } else text = (await codeRun({prompt, usePdf: false, images: imgs.map(im => ({data: bytesB64(im.bytes), type: im.type}))})).text;
+  const j = parseJaReply(text);
+  const terms = (Array.isArray(j.terms) ? j.terms : []).filter(x => Array.isArray(x) && x.length >= 2).map(x => [String(x[0]), String(x[1])]);
+  const fr = Object.entries(j.figs && typeof j.figs === 'object' ? j.figs : {}).map(([k, items]) => ({fig: imgs[+k - 1]?.f, items: Array.isArray(items) ? items : []})).filter(x => x.fig);
+  return {terms, figs: fr};
+}
+$('#trJa').onclick = async () => {
+  if (!window.PdfJa) return toast('部品（pdfja.js）が読み込めていません。ページを再読み込みしてください');
+  if (!rd.buf) return toast('PDF を開いてから押してください');
+  $('#jaProg').classList.add('hide'); $('#jaGo').disabled = true; $('#jaStep').textContent = 'PDF を調べています…'; $('#jaInfo').textContent = '';
+  $('#dJa').showModal();
+  await sleep(30);
+  try { jaA = PdfJa.analyze(new Uint8Array(rd.buf.slice(0))); }
+  catch (e){ $('#jaStep').textContent = '✗ この PDF は読めませんでした: ' + e.message; return; }
+  const chars = jaA.units.reduce((a, u) => a + u.src.replace(/<[^>]+>/g, '').length, 0);
+  jaCands = PdfJa.termCandidates(jaA, knownTerms());
+  jaFigs = [...jaA.figures].sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0)).slice(0, 10);
+  const web = cfg.engine === 'web';
+  $('#jaInfo').textContent = `${jaA.pages.length} ページ・訳す文 約 ${chars.toLocaleString()} 字（DeepL の無料枠は月 50 万字）。用語帳の ${liveVocab().length} 語は DeepL に用語集として渡します。` + (rd.p.ja ? '（前に作った日本語の PDF は置きかわります）' : '');
+  $('#jaTermsL').textContent = web ? '専門用語を Claude に聞く（「claude.ai に手で渡す」設定では使えません）' : jaCands.length ? `用語帳にない専門用語の候補 ${jaCands.length} 個を Claude に選んで訳してもらい、用語帳に足す（数百トークン）` : '新しい専門用語の候補はありません（用語帳だけで訳します）';
+  $('#jaFigsL').textContent = web ? '図の中の英語を Claude に読んでもらう（「claude.ai に手で渡す」設定では使えません）' : jaFigs.length ? `図（画像）${jaFigs.length} 枚の中の英語も Claude に読んでもらう（1 枚 1000 トークンほど）` : '画像の図はありません（線で描いた図の文字は DeepL が訳します）';
+  $('#jaTerms').disabled = web || !jaCands.length; $('#jaTerms').checked = !$('#jaTerms').disabled;
+  $('#jaFigs').disabled = web || !jaFigs.length; $('#jaFigs').checked = !$('#jaFigs').disabled;
+  $('#jaStep').textContent = ''; $('#jaGo').disabled = false;
+};
+$('#jaGo').onclick = async () => {
+  const p = rd.p, A = jaA; if (!A || !p) return;
+  const prog = f => { $('#jaProg').classList.remove('hide'); $('#jaProg i').style.width = Math.round(f * 100) + '%'; };
+  const step = (t, f) => { $('#jaStep').textContent = t; prog(f); };
+  $('#jaGo').disabled = true;
+  let nNew = 0, figRes = [], claudeNote = '';
+  try {
+    const useT = $('#jaTerms').checked && !$('#jaTerms').disabled, useF = $('#jaFigs').checked && !$('#jaFigs').disabled;
+    if (useT || useF){
+      step(`Claude が${useT ? '専門用語' : ''}${useT && useF ? 'と' : ''}${useF ? '図の中の文字' : ''}を読んでいます（30 秒〜数分）…`, 0.08);
+      try {
+        const r = await jaClaude(p.title, useT ? jaCands : [], useF ? jaFigs : []);
+        for (const [en, ja] of r.terms) if (addTerm(en, ja, {paper: p.id})) nNew++;
+        figRes = r.figs;
+      } catch (e){ claudeNote = '（Claude の部分は飛ばしました: ' + e.message + '）'; }
+    }
+    // 用語帳の語がこの論文に出てきたら、出てきた論文に足す（覚えるときの目安）
+    const all = A.units.map(u => u.src).join(' ').toLowerCase();
+    for (const v of liveVocab()) if (!v.papers.includes(p.id) && all.includes(vkey(v.en))){ v.papers.push(p.id); v.at = Date.now(); }
+    saveVocab();
+    step(`DeepL が本文を訳しています（${A.units.length} か所）…`, 0.45);
+    const texts = A.units.map(u => u.src);
+    const out = await deeplTexts(texts, {tags: true});
+    if (!out.texts || out.texts.length !== texts.length) throw new Error('DeepL の訳が途中までしか返ってきません。中継を最新版にしてください（研究ツール集のフォルダを最新にして、中継を起動し直す）');
+    step('日本語の PDF を書いています…', 0.85);
+    await sleep(20);
+    const tr = new Map(A.units.map((u, i) => [u.id, out.texts[i]]));
+    const bytes = PdfJa.render(A, tr, figRes);
+    jaA = null; // render は中身を書き換えるので、作り直すときは読み直す
+    const blob = new Blob([bytes], {type: 'application/pdf'});
+    const h = await sha24(bytes.buffer);
+    await fileSet('ja:' + h, blob);
+    p.ja = {hash: h, at: Date.now(), up: false, by: 'pdfja'}; p.updated = Date.now(); persist();
+    step('できました', 1);
+    if (rd.p === p){ if (rd.jaUrl) URL.revokeObjectURL(rd.jaUrl); rd.jaUrl = URL.createObjectURL(blob); showLang('ja'); }
+    $('#dJa').close();
+    toast(`日本語の PDF ができました（上の「原文／日本語」で切り替え）。用語帳に新しく ${nNew} 語${claudeNote}`, 7000);
+  } catch (e){ $('#jaStep').textContent = '✗ ' + e.message; }
+  finally { $('#jaGo').disabled = false; drawLang(); }
 };
 
 /* ---------- 一覧の操作 ---------- */
@@ -2234,6 +2496,7 @@ document.addEventListener('keydown', e => {
     await loadCfg(); $('#trAuto').checked = !!(await kvGet('trAuto'));
     Object.assign(sync, (await kvGet('sync')) || {}); tomb = (await kvGet('tomb')) || {};
     const gs = await kvGet('genres'); if (gs?.list){ genres = gs.list; genresAt = gs.at || 0; }
+    const vs = await kvGet('vocab'); if (vs?.list){ vocab = vs.list; vocabAt = vs.at || 0; }
     drawGenreOptions();
     let fixed = 0; // 前の版で取り込んだ「2013 Lentink 題名」のような文献に年・著者を入れる
     for (const p of papers) if (!p.year && !p.authors?.length){

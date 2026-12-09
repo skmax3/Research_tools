@@ -1243,7 +1243,7 @@ function layoutPage(r){
       const dy = g.y - cur.y, gap = g.x - cur.x1;
       const same = Math.abs(dy) < Math.max(size, cur.size) * 0.35 || (Math.abs(dy) < Math.max(size, cur.size) * 0.7 && Math.abs(size - cur.size) > 0.15 * cur.size);
       if (same && gap > -cur.size * 0.5 && gap < Math.max(cur.size, size) * 1.6){
-        if (gap > Math.min(cur.size, size) * 0.18 && !/\s$/.test(cur.lastU) && g.u !== ' ') cur.gl.push({u: ' ', sp: true, x: cur.x1, y: g.y, w: gap, h: size, font: g.font});
+        if (gap > Math.min(cur.size, size) * 0.11 && !/\s$/.test(cur.lastU) && g.u !== ' ') cur.gl.push({u: ' ', sp: true, x: cur.x1, y: g.y, w: gap, h: size, font: g.font});
         cur.gl.push(g); cur.x1 = Math.max(cur.x1, g.x + g.w); cur.lastU = g.u;
         if (Math.abs(size - cur.size) < 0.15 * cur.size || size > cur.size){ /* 本体の大きさ */ }
         continue;
@@ -1302,7 +1302,7 @@ function layoutPage(r){
       }
     }
     if (hit){
-      if (f.x0 - hit.x1 > hit.size * 0.18 && !/\s$/.test(hit.text)) hit.gl.push({u: ' ', sp: true, x: hit.x1, y: f.y, w: f.x0 - hit.x1, h: f.size, font: f.gl[0].font});
+      if (f.x0 - hit.x1 > hit.size * 0.11 && !/\s$/.test(hit.text)) hit.gl.push({u: ' ', sp: true, x: hit.x1, y: f.y, w: f.x0 - hit.x1, h: f.size, font: f.gl[0].font});
       hit.gl.push(...f.gl); hit.x1 = Math.max(hit.x1, f.x1); hit.text = hit.gl.map(g => g.u).join('');
     } else lines.push({gl: [...f.gl], x0: f.x0, x1: f.x1, y: f.y, size: f.size, text: f.text});
   }
@@ -1366,10 +1366,47 @@ function layoutPage(r){
     B.flow = B.lines.length === 1 || (ls.filter(l => l.x1 - l.x0 > w * 0.82).length >= ls.length * 0.7 && w > sz * 16 && (upper < 0.6 || B.lines.length < 3));
     B.lead = B.lines.length > 1 ? (B.lines[0].y - B.lines[B.lines.length - 1].y) / (B.lines.length - 1) : B.size * 1.2;
   }
-  return {blocks, lines, rotated, pw};
+  // 回った字（グラフの縦軸の名前など）: 字の向きにそろえた座標で 1 行ずつにする
+  const rblocks = [];
+  const groups = new Map();
+  for (const g of rotated){ if (!g.u || g.h <= 0.5) continue; const k = Math.round(g.ang / (Math.PI / 36)); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(g); }
+  for (const [k, gl] of groups){
+    const a = k * Math.PI / 36, c = Math.cos(a), sn = Math.sin(a);
+    let cur = null;
+    const rl = [];
+    for (const g of gl){
+      const lx = g.x * c + g.y * sn, ly = -g.x * sn + g.y * c;
+      const q = {...g, x: lx, y: ly, orig: g};
+      if (cur && Math.abs(ly - cur.y) < g.h * 0.35 && lx - cur.x1 > -g.h * 0.5 && lx - cur.x1 < g.h * 1.2){
+        if (lx - cur.x1 > g.h * 0.11 && g.u !== ' ' && !/\s$/.test(cur.gl[cur.gl.length - 1].u)) cur.gl.push({u: ' ', sp: true, x: cur.x1, y: ly, w: lx - cur.x1, h: g.h, font: g.font});
+        cur.gl.push(q); cur.x1 = Math.max(cur.x1, lx + g.w); continue;
+      }
+      cur = {gl: [q], x0: lx, x1: lx + g.w, y: ly, size: g.h};
+      rl.push(cur);
+    }
+    for (const L of rl){
+      L.text = L.gl.map(g => g.u).join('').replace(/\s+/g, ' ').trim();
+      if (!L.text) continue;
+      L.top = L.y + L.size * 0.8; L.bot = L.y - L.size * 0.25; L.mathRatio = 0;
+      L.bold = false;
+      rblocks.push({lines: [L], x0: L.x0, x1: L.x1, top: L.top, bot: L.bot, size: L.size, gl: L.gl, flow: true, lead: L.size * 1.2, ang: a, text: L.text});
+    }
+  }
+  return {blocks, lines, rotated, rblocks, pw};
 }
 function median(a){ if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; }
 
+/** 段組みを考えた読む順（段をまたぐ段落で区切り、その間は左の段 → 右の段） */
+function readingOrder(P){
+  const W = P.box[2] - P.box[0], mid = P.box[0] + W / 2;
+  const span = B => B.x0 < mid - W * 0.04 && B.x1 > mid + W * 0.04;
+  const bl = [...P.blocks].sort((a, b) => b.top - a.top);
+  const out = []; let band = [];
+  const flush = () => { band.sort((a, b) => ((a.x0 + a.x1) / 2 < mid ? 0 : 1) - ((b.x0 + b.x1) / 2 < mid ? 0 : 1) || b.top - a.top); out.push(...band); band = []; };
+  for (const B of bl){ if (span(B) && B.x1 - B.x0 > W * 0.55){ flush(); out.push(B); } else band.push(B); }
+  flush();
+  return out;
+}
 /* ===================== 種類を決める ===================== */
 /** 文書全体の段落に種類をつける: body / heading / caption / label / title / skip */
 function classify(pages){
@@ -1382,9 +1419,16 @@ function classify(pages){
   const norm = t => t.replace(/\d+/g, '#').toLowerCase();
   for (const P of pages) for (const B of P.blocks) if (B.lines.length <= 2){ const k = norm(B.lines.map(l => l.text).join(' ')); edge.set(k, (edge.get(k) || 0) + 1); }
   let inRefs = false;
-  if (pages[0]){ let mx = 0; for (const B of pages[0].blocks) if (B.size > mx && B.top > pages[0].box[3] * 0.4 && /[a-z]{3}/.test(B.lines.map(l => l.text).join(' '))){ mx = B.size; pages[0].titleBlock = B; } }
+  if (pages[0]){
+    let mx = 0;
+    for (const B of pages[0].blocks){
+      const t = B.lines.map(l => l.text).join(' ');
+      const nw = (t.match(/[A-Za-z]{2,}/g) || []).length, sc = B.size * Math.min(nw, 15);
+      if (B.size > body * 1.25 && sc > mx && B.top > pages[0].box[3] * 0.4 && nw >= 4 && /[a-z]{3}/.test(t) && !/@/.test(t)){ mx = sc; pages[0].titleBlock = B; }
+    }
+  }
   pages.forEach((P, pi) => {
-    for (const B of P.blocks){
+    for (const B of readingOrder(P)){
       const text = B.lines.map(l => l.text).join('\n');
       const flat = text.replace(/\n/g, ' ');
       const letters = (flat.match(/[A-Za-z]/g) || []).length;
@@ -1410,6 +1454,13 @@ function classify(pages){
       B.kind = kind;
     }
   });
+  const rcount = new Map();
+  for (const P of pages) for (const B of P.rblocks || []){ const k = norm(B.text); rcount.set(k, (rcount.get(k) || 0) + 1); }
+  for (const P of pages) for (const B of P.rblocks || []){
+    if ((rcount.get(norm(B.text)) || 0) >= 3){ B.kind = 'skip'; continue; } // 毎ページの余白の縦書き（雑誌名・原稿の印など）
+    const words = (B.text.match(/[A-Za-z]{3,}/g) || []).length;
+    B.kind = words >= 1 && B.text.length < 90 && !/@|https?:|doi|downloaded|www\./i.test(B.text) && !(B.gl.filter(g => !g.sp && g.font?.math).length > B.gl.length * 0.45) ? 'label' : 'skip';
+  }
   return body;
 }
 /* ===================== 圧縮（deflate）と PNG ===================== */
@@ -1597,7 +1648,7 @@ function analyze(u8, opt = {}){
   const bodySize = classify(pages);
   const units = [];
   for (const P of pages){
-    for (const B of P.blocks){
+    for (const B of [...P.blocks, ...(P.rblocks || [])]){
       if (B.kind === 'skip') continue;
       const lineMode = !B.flow || B.kind === 'label';
       const groups = lineMode ? B.lines.map(l => [l]) : [B.lines];
@@ -1613,7 +1664,7 @@ function analyze(u8, opt = {}){
         const plain = src.replace(/<m i="\d+"\/>/g, ' ');
         if (!/[A-Za-z]{2,}/.test(plain)) continue;
         if (!/[A-Za-z]{3,}/.test(plain) && B.kind === 'label') continue;
-        units.push({id: units.length, page: P.index, kind: B.kind, block: B, lines, runs, src, line: lineMode,
+        units.push({id: units.length, page: P.index, kind: B.kind, block: B, lines, runs, src, line: lineMode, ang: B.ang || 0,
           x0: Math.min(...lines.map(l => l.x0)), x1: Math.max(...lines.map(l => l.x1)), top: Math.max(...lines.map(l => l.top)), bot: Math.min(...lines.map(l => l.bot)),
           size: median(lines.map(l => l.size)), lead: lines.length > 1 ? (lines[0].y - lines[lines.length - 1].y) / (lines.length - 1) : B.lead});
       }
@@ -1622,6 +1673,7 @@ function analyze(u8, opt = {}){
   // 段落の下の空き（次の段落・図までの余白）。訳が長いときは少しはみ出してよい
   for (const u of units){
     const P = pages[u.page];
+    if (u.ang){ u.room = 0; continue; }
     let below = P.box[1] + 30;
     const ov = (a0, a1) => Math.min(a1, u.x1) - Math.max(a0, u.x0) > 2;
     for (const B of P.blocks) if (B.top < u.bot - 0.5 && ov(B.x0, B.x1) && !u.lines.includes(B.lines[0])) below = Math.max(below, B.top);
@@ -1726,6 +1778,8 @@ function drawUnit(u, ja, fonts, mathFont){
     fs *= Math.max(0.8, Math.min(0.97, Math.sqrt(avail / need)));
   }
   const ops = [];
+  const ca = Math.cos(u.ang || 0), sa = Math.sin(u.ang || 0);
+  const TM = (x, y) => u.ang ? `${fmt(ca)} ${fmt(sa)} ${fmt(-sa)} ${fmt(ca)} ${fmt(x * ca - y * sa)} ${fmt(x * sa + y * ca)}` : `1 0 0 1 ${fmt(x)} ${fmt(y)}`;
   let y = u.lines[0].y;
   lines.forEach((ln, li) => {
     const justify = !single && li < lines.length - 1 && ln.w > width * 0.75;
@@ -1733,7 +1787,7 @@ function drawUnit(u, ja, fonts, mathFont){
     const tc = justify && nGap > 0 ? (width - ln.w) / nGap : 0;
     let x = u.x0;
     let seg = '';
-    const flush = () => { if (seg){ ops.push(`BT /${F} ${fmt(fs)} Tf ${fmt(tc)} Tc 1 0 0 1 ${fmt(segX)} ${fmt(y)} Tm [${seg}] TJ ET`); seg = ''; } };
+    const flush = () => { if (seg){ ops.push(`BT /${F} ${fmt(fs)} Tf ${fmt(tc)} Tc ${TM(segX, y)} Tm [${seg}] TJ ET`); seg = ''; } };
     let segX = x;
     for (const t of ln.toks){
       if (t.t === 'm'){
@@ -1744,7 +1798,7 @@ function drawUnit(u, ja, fonts, mathFont){
           const name = mathFont(g.font);
           if (!name) continue;
           const gx = x + (g.x - run.x0) * sc, gy = y + (g.y - run.base) * sc;
-          ops.push(`BT /${name} ${fmt(g.h * sc)} Tf 1 0 0 1 ${fmt(gx)} ${fmt(gy)} Tm <${g.bytes.map(b => (b < 16 ? '0' : '') + b.toString(16)).join('')}> Tj ET`);
+          ops.push(`BT /${name} ${fmt(g.h * sc)} Tf ${TM(gx, gy)} Tm <${g.bytes.map(b => (b < 16 ? '0' : '') + b.toString(16)).join('')}> Tj ET`);
         }
         x += t.w + tc; segX = x;
       } else {

@@ -657,6 +657,7 @@ $('#eDoi').onclick = async () => {
     const m = await crossref(doi); readForm();
     for (const k of ['title','year','journal','volume','number','pages','url','type']) if (m[k]) editing[k] = m[k];
     if (m.authors.length) editing.authors = m.authors;
+    delete editing.fromName;
     editing.doi = m.doi;
     fillForm(); toast('書誌情報を取得しました');
   } catch (e) { toast('取得できませんでした: ' + e.message, 3500); }
@@ -720,6 +721,15 @@ async function doiFromPdf(file){
   } catch { return ''; }
 }
 const titleFromName = n => n.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim();
+/** ファイル名から年・著者・題名を読む（「2013_Lentink_題名.pdf」「Guo_2012_題名.pdf」など） */
+function metaFromName(n){
+  const t = titleFromName(n);
+  let m = /^((?:19|20)\d\d)\s+(\S+)\s+(.+)$/.exec(t);
+  if (m) return {title: m[3], year: m[1], authors: [m[2]], fromName: true};
+  m = /^([A-Za-z][A-Za-z'-]+)\s*((?:19|20)\d\d)(?:\s+(.+))?$/.exec(t);
+  if (m) return {title: m[3] || t, year: m[2], authors: [m[1][0].toUpperCase() + m[1].slice(1)], fromName: true};
+  return {title: t};
+}
 
 /* ---------- Crossref（DOI だけを送る） ---------- */
 async function crossref(doi){
@@ -863,7 +873,7 @@ async function importPdfFiles(files, tagFromPath = false){
   let ok = 0;
   for (const f of files){
     if (papers.some(o => o.file?.kind === 'app' && o.file.name === f.name && o.file.size === f.size)) continue;
-    const p = blank(); p.title = titleFromName(f.name); p.doi = await doiFromPdf(f);
+    const p = Object.assign(blank(), metaFromName(f.name)); p.doi = await doiFromPdf(f);
     p.file = {kind: 'app', name: f.name, size: f.size};
     const sub = tagFromPath && f.webkitRelativePath ? f.webkitRelativePath.split('/').slice(1, -1) : [];
     p.tags = sub;
@@ -877,12 +887,12 @@ $('#aPdf').onchange = async e => { const fs = [...e.target.files]; e.target.valu
 
 /** タイトルがファイル名のままで DOI がある文献の書誌情報をまとめて取る */
 async function offerDoiFetch(){
-  const todo = papers.filter(p => p.doi && !p.authors.length);
+  const todo = papers.filter(p => p.doi && (!p.authors.length || p.fromName));
   if (!todo.length) return;
   if (!confirm(`PDF から DOI が見つかった ${todo.length} 件の書誌情報（タイトル・著者など）を Crossref から取得しますか？\n（送るのは DOI だけです）`)) return;
   let ok = 0;
   for (const p of todo){
-    try { const m = await crossref(p.doi); for (const k of ['type','title','year','journal','volume','number','pages','url']) if (m[k]) p[k] = m[k]; p.authors = m.authors; p.key = makeKey(p, papers); ok++; } catch {}
+    try { const m = await crossref(p.doi); for (const k of ['type','title','year','journal','volume','number','pages','url']) if (m[k]) p[k] = m[k]; p.authors = m.authors; delete p.fromName; p.key = makeKey(p, papers); ok++; } catch {}
   }
   persist(); render(); toast(`${ok} / ${todo.length} 件の書誌情報を取得しました`);
 }
@@ -927,7 +937,7 @@ async function scanFolder(quiet = false){
       found++;
       if (known.has(path)) continue;
       const file = await handle.getFile();
-      const p = blank(); p.title = titleFromName(file.name); p.doi = await doiFromPdf(file);
+      const p = Object.assign(blank(), metaFromName(file.name)); p.doi = await doiFromPdf(file);
       p.file = {kind: 'dir', path, name: file.name};
       p.tags = path.split('/').slice(0, -1);
       if (addPaper(p) === 'added') ok++;
@@ -1681,6 +1691,11 @@ document.addEventListener('keydown', e => {
     $('#fsAuto').checked = !!(await kvGet('autoSave'));
     await loadCfg(); $('#trAuto').checked = !!(await kvGet('trAuto'));
     Object.assign(sync, (await kvGet('sync')) || {}); tomb = (await kvGet('tomb')) || {};
+    let fixed = 0; // 前の版で取り込んだ「2013 Lentink 題名」のような文献に年・著者を入れる
+    for (const p of papers) if (!p.year && !p.authors?.length){
+      const m = metaFromName(p.title || ''); if (m.year){ Object.assign(p, m); p.updated = Date.now(); fixed++; }
+    }
+    if (fixed) await kvSet('papers', papers);
     const v = await kvGet('view'); if (v){ $('#fStatus').value = v.status || ''; $('#fSort').value = v.sort || 'added'; }
   } catch (e) { toast('読み込みに失敗: ' + e.message); }
   render();

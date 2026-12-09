@@ -36,7 +36,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = 3
+VERSION = 4
 PORT = int(os.environ.get("BUNKEN_PORT", "8789"))
 HOME = os.path.join(os.path.expanduser("~"), ".bunken-helper")
 PDFS = os.path.join(HOME, "pdfs")
@@ -114,10 +114,35 @@ def valid_hash(h):
     return bool(re.fullmatch(r"[0-9a-f]{24}", str(h or "")))
 
 
+def save_images(req):
+    """依頼についてきた画像（図）を作業フォルダに置く。戻り値はファイル名の一覧"""
+    names, total = [], 0
+    for im in (req.get("images") or [])[:16]:
+        try:
+            data = base64.b64decode(str(im.get("data", "")))
+        except (ValueError, AttributeError):
+            continue
+        total += len(data)
+        if total > 20 * 1024 * 1024:
+            break
+        ext = "jpg" if data[:3] == b"\xff\xd8\xff" else "png" if data[:8] == b"\x89PNG\r\n\x1a\n" else ""
+        if not ext:
+            continue
+        name = "img-" + hashlib.sha256(data).hexdigest()[:16] + "." + ext
+        with open(os.path.join(PDFS, name), "wb") as f:
+            f.write(data)
+        names.append(name)
+    return names
+
+
 def build_prompt(req):
     """PDF の場所とページの指示を前に付ける"""
     h = req.get("hash")
     prompt = str(req.get("prompt", ""))
+    imgs = req.get("_images") or []
+    if imgs:
+        lst = "、".join(f"「{n}」（図{i + 1}）" for i, n in enumerate(imgs))
+        prompt = (f"作業フォルダの画像 {lst} を Read ツールで順に見てください。ほかのファイルは読まないでください。\n\n" + prompt)
     if not h or req.get("session"):
         return prompt  # PDF なし、または会話の続き（PDF は読んだあと）
     name = h + ".pdf"
@@ -150,7 +175,8 @@ def run_claude(req, emit):
         cmd += ["--model", model]
     if sess:
         cmd += ["--resume", sess]
-    cmd.append(build_prompt(dict(req, session=sess)))
+    imgs = save_images(req)
+    cmd.append(build_prompt(dict(req, session=sess, _images=imgs)))
 
     with RUNNING:
         try:
@@ -196,6 +222,11 @@ def run_claude(req, emit):
         finally:
             if proc.poll() is None:
                 proc.kill()
+            for n in imgs:
+                try:
+                    os.remove(os.path.join(PDFS, n))
+                except OSError:
+                    pass
 
 
 # ───────── DeepL（キーはこの PC にだけ保存） ─────────
@@ -259,20 +290,46 @@ class DeepL:
                                                      "entries": tsv, "entries_format": "tsv"})
         except RuntimeError:
             return None  # 用語集が作れなくても訳はする
+        old = self.cfg.get("glossId")
+        if old:  # 古い用語集は消す（DeepL の用語集の数には上限がある）
+            try:
+                self.req("DELETE", f"/v2/glossaries/{old}", raw=True)
+            except RuntimeError:
+                pass
         self.cfg.update(glossHash=h, glossId=g.get("glossary_id"))
         secret_file(DEEPL_FILE, json.dumps(self.cfg))
         return self.cfg["glossId"]
 
-    def text(self, texts, gloss=""):
-        texts = [str(t) for t in texts][:50]
-        if not texts or sum(len(t) for t in texts) > 100000:
-            raise RuntimeError("訳す文が空か、長すぎます（10 万字まで）")
-        body = {"text": texts, "target_lang": "JA", "source_lang": "EN"}
+    def text(self, texts, gloss="", tags=False):
+        """文の一覧を訳す。多いときは 50 文・3 万字ずつに分けて送る。
+        tags=True なら <m i="1"/> のような印（数式の場所）を残す"""
+        texts = [str(t) for t in texts][:4000]
+        if not texts or sum(len(t) for t in texts) > 400000:
+            raise RuntimeError("訳す文が空か、長すぎます（40 万字まで）")
         gid = self.glossary(gloss)
-        if gid:
-            body["glossary_id"] = gid
-        r = self.req("POST", "/v2/translate", body)
-        return [t.get("text", "") for t in r.get("translations", [])]
+        out, batch, size = [], [], 0
+
+        def send():
+            body = {"text": batch, "target_lang": "JA", "source_lang": "EN"}
+            if gid:
+                body["glossary_id"] = gid
+            if tags:
+                body["tag_handling"] = "xml"
+            r = self.req("POST", "/v2/translate", body, timeout=120)
+            got = [t.get("text", "") for t in r.get("translations", [])]
+            if len(got) != len(batch):
+                raise RuntimeError("DeepL の答えの数が合いません")
+            out.extend(got)
+
+        for t in texts:
+            if batch and (len(batch) >= 50 or size + len(t) > 30000):
+                send()
+                batch, size = [], 0
+            batch.append(t)
+            size += len(t)
+        if batch:
+            send()
+        return out
 
     def usage(self):
         return self.req("GET", "/v2/usage")
@@ -414,7 +471,7 @@ class Remote:
                         f.write(data)
             kind = job.get("type") or "ask"
             if kind == "deepl":
-                out = {"status": "done", "texts": DEEPL.text(job.get("texts") or [], job.get("gloss", ""))}
+                out = {"status": "done", "texts": DEEPL.text(job.get("texts") or [], job.get("gloss", ""), bool(job.get("tags")))}
             elif kind == "deepl-doc":
                 with open(pdf_path(h), "rb") as f:
                     ja = DEEPL.doc(f.read(), gloss=job.get("gloss", ""))
@@ -547,7 +604,7 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/deepl/usage":
                 return self.reply(200, {"deepl": DEEPL.on, "usage": DEEPL.usage() if DEEPL.on else None})
             if route == "/deepl/text":
-                return self.reply(200, {"texts": DEEPL.text(req.get("texts") or [], req.get("gloss", ""))})
+                return self.reply(200, {"texts": DEEPL.text(req.get("texts") or [], req.get("gloss", ""), bool(req.get("tags")))})
             if route == "/deepl/doc":
                 h = req.get("hash")
                 if not valid_hash(h) or not os.path.exists(pdf_path(h)):

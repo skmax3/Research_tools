@@ -30,7 +30,8 @@ h1{font-size:19px;margin:0;margin-right:auto}
 h1 a{color:var(--muted);text-decoration:none;font-weight:400;font-size:14px;margin-right:6px}
 #q{flex:1 1 220px;min-width:0}
 .filters{margin-top:8px}
-.filters select{width:auto}
+.filters select{width:auto;max-width:210px}
+@media (max-width:560px){header{position:static}.filters select{flex:1 1 40%;max-width:none}#q{flex-basis:100%}}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:2px 10px;font-size:13px;cursor:pointer}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -109,6 +110,50 @@ ol.steps li{margin-bottom:6px}
   .seg{display:inline-flex;gap:4px}
   .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 }
+/* ジャンル（Notion 風の色） */
+.gb{display:inline-block;font-size:12px;border-radius:5px;padding:0 7px;line-height:1.7;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.g-gray{background:#e9e9e7;color:#37352f}.g-brown{background:#eee0da;color:#442a1e}.g-orange{background:#fadec9;color:#49290e}
+.g-yellow{background:#fbecc4;color:#402c1b}.g-green{background:#dbeddb;color:#1c3829}.g-blue{background:#d3e5ef;color:#183347}
+.g-purple{background:#e8deee;color:#412454}.g-pink{background:#f5e0e9;color:#4c2337}.g-red{background:#ffe2dd;color:#5d1715}
+@media (prefers-color-scheme:dark){.gb{color:#f2f2f7}.g-gray{background:#3d3d3d}.g-brown{background:#4a3228}.g-orange{background:#5c3b23}
+  .g-yellow{background:#564328}.g-green{background:#243d30}.g-blue{background:#143a4e}.g-purple{background:#3c2d49}.g-pink{background:#4e2c3c}.g-red{background:#522e2a}}
+.paper .gl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px}
+.kind{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 6px}
+.paper .one{grid-column:2/4;font-size:13.5px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tag.kw{background:none;border:1px solid var(--line);color:var(--muted)}
+.info{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+#bCards{font-size:13px;padding:3px 10px}
+.tblwrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table.tbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}
+.tbl th{position:sticky;top:0;background:var(--card);color:var(--muted);font-weight:500;text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tbody tr{cursor:pointer}.tbl tbody tr:hover td{background:var(--soft)}
+.tbl td.tt{min-width:280px;max-width:420px}.tbl .one{color:var(--muted);font-size:12.5px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tbl .nw{white-space:nowrap}.tbl .pdfbtn{margin:0}
+.board{display:flex;gap:10px;overflow-x:auto;align-items:flex-start;padding-bottom:10px}
+.col{flex:0 0 270px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:80px}
+.col.over{outline:2px dashed var(--accent)}
+.col h4{margin:2px 2px 4px;font-size:13px;display:flex;gap:6px;align-items:center}
+.cnt{color:var(--muted);font-size:12px;font-weight:400}
+.mini{border:1px solid var(--line);border-radius:9px;padding:7px 9px;margin-top:6px;background:var(--bg);cursor:grab;font-size:13px}
+.mini:hover{border-color:var(--accent)}
+.mini .m{color:var(--muted);font-size:12px}.mini .one{font-size:12.5px;margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.grow{display:grid;grid-template-columns:minmax(0,130px) 1fr auto auto auto auto;gap:6px;align-items:center;margin-bottom:6px}
+.grow select{width:auto}
+@media (max-width:560px){.grow{grid-template-columns:1fr auto auto auto}.grow .gb,.grow .cnt{display:none}}
+.cone{color:var(--ink)!important;font-size:14.5px!important;line-height:1.7}
+dl.cardv{margin:0;font-size:13px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
+dl.cardv dt{color:var(--muted);white-space:nowrap}dl.cardv dd{margin:0}
+details summary{cursor:pointer;font-size:13px;color:var(--muted);margin:8px 0 4px}
+.abs{font-size:13px;white-space:pre-wrap}
+.bi{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:14px;line-height:1.7}
+.bi .src{color:var(--muted);font-size:13px;line-height:1.65;border-left:3px solid var(--line);padding-left:8px}
+.bi .ja{padding-bottom:6px}
+@media (max-width:560px){.bi{grid-template-columns:1fr}.bi .ja{margin-bottom:8px}}
+.tnote{font-size:12px;color:var(--muted);margin-top:8px}
+a.btnlink{display:inline-block;background:var(--accent);color:#fff;border-radius:9px;padding:6px 12px;text-decoration:none}
+#rLang{display:inline-flex;gap:4px}#rLang button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (max-width:560px){input,select,textarea{font-size:16px!important}} /* iPhone で入力時に拡大されないように */
 </style>
 </head>
@@ -119,7 +164,7 @@ ol.steps li{margin-bottom:6px}
     <button id="bAdd" class="primary">＋ 追加</button>
     <button id="bFolder">📁 フォルダ</button>
     <button id="bExport">書き出し</button>
-    <button id="bClaude" title="Claude（翻訳・要約）の設定">⚙︎ Claude</button>
+    <button id="bClaude" title="翻訳・Claude の設定">⚙︎ 設定</button>
     <button id="bSync" title="どの端末でも同じ一覧・PDF を読む">☁️ 同期</button>
   </div>
   <div class="row filters">
@@ -134,13 +179,19 @@ ol.steps li{margin-bottom:6px}
       <option value="author">著者順</option>
       <option value="stars">重要度順</option>
       <option value="opened">最近読んだ順</option>
+      <option value="genre">ジャンル順</option>
     </select>
+    <select id="fGenre" aria-label="ジャンル"><option value="">すべてのジャンル</option></select>
+    <select id="fView" aria-label="見せ方"><option value="card">カード</option><option value="table">表</option><option value="board">ジャンル別</option></select>
+    <button id="bGenres" title="ジャンルの追加・名前・色">🏷 ジャンル</button>
   </div>
   <div class="chips" id="tagChips"></div>
 </header>
 <main>
-  <div class="info" id="info"></div>
+  <div class="info"><span id="info"></span><button id="bCards" class="hide">📝 概要カードをまとめて作る</button></div>
   <ul id="list"></ul>
+  <div id="table" class="tblwrap hide"></div>
+  <div id="board" class="board hide"></div>
   <div class="empty hide" id="empty">
     <div>まだ文献がありません。</div>
     <div>「＋ 追加」から DOI・BibTeX・PDF で入れるか、「📁 フォルダ」で論文 PDF のフォルダをつなぎます。</div>
@@ -156,6 +207,8 @@ ol.steps li{margin-bottom:6px}
       <div class="grid">
         <label class="s3">状態<select name="status"></select></label>
         <label class="s3">重要度<span class="starpick" id="starPick"></span></label>
+        <label class="s3">ジャンル<select name="genre"></select></label>
+        <label class="s3">研究の種類<input name="kind" list="kindList" placeholder="実験 / 数値解析（CFD）…"></label>
         <label>タイトル<input name="title" required></label>
         <label>著者（1行に1人。「姓, 名」の順）<textarea name="authors" rows="3" placeholder="Ellington, C. P.&#10;山田 太郎"></textarea></label>
         <label class="s2">年<input name="year" inputmode="numeric"></label>
@@ -175,6 +228,11 @@ ol.steps li{margin-bottom:6px}
         <label>その他メモ<textarea name="note" rows="2"></textarea></label>
       </div>
       <section class="box" style="margin-top:12px">
+        <h3>どんな論文？（概要カード）</h3>
+        <div id="eCardView"></div>
+        <div class="row" style="margin-top:8px"><button type="button" id="eCardGo">Claude で概要カードを作る</button><button type="button" id="eAbsTr" class="hide">アブストラクトを訳す（DeepL など）</button></div>
+      </section>
+      <section class="box">
         <h3>PDF</h3>
         <p id="ePdfInfo">なし</p>
         <div class="row">
@@ -195,6 +253,19 @@ ol.steps li{margin-bottom:6px}
   </form>
 </dialog>
 <datalist id="tagList"></datalist>
+<datalist id="kindList"><option value="実験"><option value="数値解析（CFD）"><option value="理論・解析"><option value="設計・製作"><option value="レビュー・解説"><option value="生物の観察・計測"></datalist>
+
+<!-- ジャンル -->
+<dialog id="dGenres">
+  <div class="head"><h2>🏷 ジャンル</h2><button data-close>閉じる</button></div>
+  <div class="body">
+    <section class="box">
+      <p>Notion のセレクトのように、文献を 1 つのジャンルに分けます。名前や色を変えると、すべての文献に反映されます（ほかの端末にも同期）。「ジャンル別」の見せ方では、カードをドラッグしてジャンルを変えられます。</p>
+      <div id="gList"></div>
+      <div class="row" style="margin-top:8px"><input id="gNew" placeholder="新しいジャンルの名前" style="flex:1 1 200px;width:auto"><button id="gAdd" class="primary">追加</button></div>
+    </section>
+  </div>
+</dialog>
 
 <!-- 追加 -->
 <dialog id="dAdd">
@@ -288,6 +359,7 @@ ol.steps li{margin-bottom:6px}
     <b id="rTitle"></b>
     <span class="pager"><button id="rPrev" title="前のページ（←）">◀</button><input id="rPage" type="number" min="1" value="1" aria-label="ページ"> / <span id="rPages">?</span><button id="rNext" title="次のページ（→）">▶</button></span>
     <span class="seg"><button data-pane="pdf" class="on">PDF</button><button data-pane="ai">Claude</button></span>
+    <span id="rLang" class="hide"><button data-lang="en" class="on">原文</button><button data-lang="ja">訳（DeepL）</button></span>
     <button id="rOpen" title="PDF を別のタブで開く">↗ PDF</button>
     <button id="rSettings">⚙︎</button>
   </div>
@@ -295,11 +367,12 @@ ol.steps li{margin-bottom:6px}
     <iframe id="rPdf" title="PDF"></iframe>
     <aside id="rAi">
       <div class="tabs">
-        <button data-tab="tr" class="on">ページ訳</button><button data-tab="sum">要約</button><button data-tab="qa">質問</button><button data-tab="paste">貼って訳す</button>
+        <button data-tab="tr" class="on">ページ訳</button><button data-tab="sum">要約</button><button data-tab="qa">質問</button><button data-tab="paste">すぐ訳す</button>
       </div>
       <div class="tab" id="t-tr">
         <div class="row"><button id="trGo" class="primary">このページを訳す</button>
-          <label class="ck"><input type="checkbox" id="trAuto"> ページを変えたら自動で訳す（次のページも先読み）</label></div>
+          <label class="ck"><input type="checkbox" id="trAuto"> ページを変えたら自動で訳す（次のページも先読み）</label>
+          <button id="trDoc" title="DeepL で PDF をまるごと訳す（図・式の位置はそのまま）">PDF まるごと DeepL で訳す</button></div>
         <div id="trOut" class="md"></div>
       </div>
       <div class="tab hide" id="t-sum">
@@ -312,8 +385,9 @@ ol.steps li{margin-bottom:6px}
         <div class="row" style="margin-top:6px"><button id="qaGo" class="primary">送る</button><button id="qaClear">会話を消す</button></div>
       </div>
       <div class="tab hide" id="t-paste">
-        <textarea id="psIn" rows="5" placeholder="PDF で文を選んでコピー → ここに貼ると訳します（PDF は送らないので安い）"></textarea>
-        <div class="row" style="margin-top:6px"><button id="psGo">訳す</button><label class="ck"><input type="checkbox" id="psAuto" checked> 貼ったらすぐ訳す</label></div>
+        <div class="row"><button id="psClip" class="primary">📋 コピーした文を訳す</button><span class="tnote" style="margin:0">PDF で文を選んでコピー → このボタン。Claude を呼ばずに DeepL などですぐ訳し、原文と並べます。</span></div>
+        <textarea id="psIn" rows="4" placeholder="または、ここに貼る"></textarea>
+        <div class="row" style="margin-top:6px"><button id="psGo">すぐ訳す</button><button id="psClaude">Claude で訳す（用語メモつき）</button><label class="ck"><input type="checkbox" id="psAuto" checked> 貼ったらすぐ訳す</label></div>
         <div id="psOut" class="md"></div>
       </div>
       <div class="cost" id="rCost"></div>
@@ -323,7 +397,7 @@ ol.steps li{margin-bottom:6px}
 
 <!-- Claude 設定 -->
 <dialog id="dClaude">
-  <div class="head"><h2>Claude（翻訳・要約）の設定</h2><button data-close>閉じる</button><button id="cSave" class="primary">保存</button></div>
+  <div class="head"><h2>翻訳・Claude の設定</h2><button data-close>閉じる</button><button id="cSave" class="primary">保存</button></div>
   <div class="body">
     <section class="box">
       <h3>どの Claude を使うか</h3>
@@ -370,6 +444,25 @@ ol.steps li{margin-bottom:6px}
       <button id="cReset">合計をリセット</button>
     </section>
     <section class="box">
+      <h3>かんたん翻訳（Claude を呼ばずにすぐ訳す）</h3>
+      <p>読む画面の「すぐ訳す」・アブストラクトの訳・PDF まるごとの訳に使います。無料です。</p>
+      <select id="qEng">
+        <option value="auto">自動（DeepL → ブラウザの翻訳 → DeepL のサイト）</option>
+        <option value="deepl">DeepL（API キー）</option>
+        <option value="browser">ブラウザ内蔵の翻訳（パソコンの Chrome・端末の中だけで訳す）</option>
+        <option value="web">DeepL のサイト・アプリで開く（準備不要）</option>
+      </select>
+      <h3 style="margin-top:12px">DeepL の API キー（無料プラン）</h3>
+      <ol class="steps">
+        <li><a href="https://www.deepl.com/pro-api" target="_blank" rel="noopener">DeepL API のページ</a>で「DeepL API Free」に無料登録（本人確認にクレジットカードが要りますが、無料プランは月 50 万字まで無料で、超えても請求されずに止まるだけです）。</li>
+        <li>DeepL のアカウント画面の「API キー」から、キー（最後が <span class="mono">:fx</span>）をコピー。</li>
+        <li>中継（<span class="mono">start-mac.command</span> / <span class="mono">start-windows.bat</span>）を起動したパソコンで、下に貼って「中継に保存」。キーはそのパソコンの中にだけ保存します。</li>
+      </ol>
+      <div class="row"><input id="dlKey" type="password" class="mono" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx" style="flex:1 1 240px;width:auto"><button id="dlSave">中継に保存</button><button id="dlUsage">残りを見る</button></div>
+      <p id="dlOut" class="testout" style="margin-top:6px"></p>
+      <p>家・スマホからは、大学の Mac（「家・スマホから使えるようにする」済み）の DeepL を論文倉庫経由で使います（返事まで 10 秒ほど）。PDF まるごとの訳は 1 本で 5 万字ぶん数えられるので、無料枠では月 10 本ほどです。用語集は DeepL にも使います。</p>
+    </section>
+    <section class="box">
       <h3>用語集（訳し方をそろえる）</h3>
       <p>1行に「原語 = 訳語」。ここに書いた訳し方を必ず使います。</p>
       <textarea id="cGloss" rows="6" class="mono"></textarea>
@@ -380,7 +473,7 @@ ol.steps li{margin-bottom:6px}
     </section>
     <section class="box">
       <h3>送るもの</h3>
-      <p>ボタンを押したときだけ、その論文の PDF と質問を Claude（Anthropic）に送ります。自分のメモ・タグ・ほかの論文は送りません。未発表の自分の原稿や実験データの PDF は読ませないでください。</p>
+      <p>ボタンを押したときだけ、その論文の PDF と質問を Claude（Anthropic）に、訳す文（PDF まるごと訳では PDF）を DeepL に送ります。ブラウザ内蔵の翻訳は端末の外に送りません。自分のメモ・タグ・ほかの論文は送りません。未発表の自分の原稿や実験データの PDF は読ませないでください。</p>
     </section>
   </div>
 </dialog>
@@ -507,7 +600,7 @@ function persist(){
 function blank(){
   return {id: uid(), type:'article', title:'', authors:[], year:'', journal:'', volume:'', number:'', pages:'', doi:'', url:'',
     tags:[], status:'unread', stars:0, summary:'', usage:'', note:'', key:'', file:null, added: Date.now(), updated: Date.now(),
-    ai: null, lastPage: 0, opened: 0, cloud: null};
+    ai: null, lastPage: 0, opened: 0, cloud: null, genre: '', kind: '', card: null, abstract: '', absJa: '', absBy: '', ja: null};
 }
 function makeKey(p, others){
   let base = (p.authors[0] ? familyOf(p.authors[0]) : '').normalize('NFKD').replace(/[^A-Za-z]/g, '');
@@ -545,12 +638,15 @@ function shownPapers(){
   let r = papers.filter(p => {
     if (st && p.status !== st) return false;
     if (tagFilter && !p.tags.includes(tagFilter)) return false;
+    const gf = $('#fGenre').value;
+    if (gf === '__none' ? p.genre : gf && p.genre !== gf) return false;
     if (!q.length) return true;
-    const hay = [p.title, p.authors.join(' '), p.journal, p.year, p.tags.join(' '), p.summary, p.usage, p.note, p.key, p.doi, p.file?.name].join(' ').toLowerCase();
+    const hay = [p.title, p.authors.join(' '), p.journal, p.year, p.tags.join(' '), p.summary, p.usage, p.note, p.key, p.doi, p.file?.name, p.genre, p.kind, p.card?.one, (p.card?.keywords || []).join(' '), p.abstract, p.absJa].join(' ').toLowerCase();
     return q.every(w => hay.includes(w));
   });
   const s = $('#fSort').value;
   const y = p => parseInt(p.year) || 0;
+  const gIdx = p => { const i = genres.findIndex(g => g.name === p.genre); return p.genre ? (i < 0 ? 900 : i) : 999; };
   const cmp = {
     'added': (a, b) => b.added - a.added,
     'year-desc': (a, b) => y(b) - y(a) || b.added - a.added,
@@ -558,6 +654,7 @@ function shownPapers(){
     'author': (a, b) => (a.authors[0] || '￿').localeCompare(b.authors[0] || '￿') || y(a) - y(b),
     'stars': (a, b) => b.stars - a.stars || b.added - a.added,
     'opened': (a, b) => (b.opened || 0) - (a.opened || 0) || b.added - a.added,
+    'genre': (a, b) => gIdx(a) - gIdx(b) || y(b) - y(a),
   }[s];
   return r.sort(cmp);
 }
@@ -577,14 +674,22 @@ function render(){
     <li class="paper" data-id="${p.id}">
       <span class="dot" style="background:var(--s-${p.status})" title="${STATUS_LABEL[p.status]}"></span>
       <div><div class="t">${esc(p.title || '(タイトルなし)')}</div>
-        <div class="m">${esc(shortAuthors(p.authors))}${p.year ? ' (' + esc(p.year) + ')' : ''}${p.journal ? ' — ' + esc(p.journal) : ''}</div></div>
+        <div class="m">${esc(shortAuthors(p.authors))}${p.year ? ' (' + esc(p.year) + ')' : ''}${p.journal ? ' — ' + esc(p.journal) : ''}</div>
+        ${p.genre || p.kind ? `<div class="gl">${gBadge(p.genre)}${p.kind ? `<span class="kind">${esc(p.kind)}</span>` : ''}</div>` : ''}</div>
       <div class="side">${p.stars ? '<span class="stars">' + '★'.repeat(p.stars) + '</span><br>' : ''}${STATUS_LABEL[p.status]}
         ${p.file || p.cloud ? `<br><button class="pdfbtn" data-read="${p.id}">📖 読む${p.lastPage ? ' p.' + p.lastPage : ''}</button>` : ''}</div>
-      ${p.tags.length ? `<div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+      ${p.card?.one ? `<div class="one">${esc(p.card.one)}</div>` : ''}
+      ${p.tags.length || p.card?.keywords?.length ? `<div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}${(p.card?.keywords || []).map(t => `<span class="tag kw">${esc(t)}</span>`).join('')}</div>` : ''}
       ${p.summary ? `<div class="memo">${esc(p.summary)}</div>` : ''}
     </li>`).join('');
+  const view = $('#fView').value;
+  $('#list').classList.toggle('hide', view !== 'card');
+  $('#table').classList.toggle('hide', view !== 'table'); $('#board').classList.toggle('hide', view !== 'board');
+  if (view === 'table') drawTable(list); else $('#table').innerHTML = '';
+  if (view === 'board') drawBoard(list); else $('#board').innerHTML = '';
+  if (!papers.length){ $('#table').classList.add('hide'); $('#board').classList.add('hide'); }
   $('#empty').classList.toggle('hide', papers.length > 0);
-  renderInfo(list.length);
+  renderInfo(list.length); drawCardsBtn();
   // タグ
   const counts = {};
   papers.forEach(p => p.tags.forEach(t => counts[t] = (counts[t] || 0) + 1));
@@ -604,17 +709,19 @@ function openEdit(p, isNew = false){
 }
 function fillForm(){
   const f = F(), isNew = editing._new;
-  for (const k of ['title','year','type','key','journal','volume','number','pages','doi','url','summary','usage','note','status']) f[k].value = editing[k] ?? '';
+  for (const k of ['title','year','type','key','journal','volume','number','pages','doi','url','summary','usage','note','status','kind']) f[k].value = editing[k] ?? '';
+  drawGenreOptions();
   f.authors.value = editing.authors.join('\n');
   f.tags.value = editing.tags.join(' ');
   $('#eTitle').textContent = isNew ? '文献を追加' : '文献の編集';
   $('#eDel').classList.toggle('hide', isNew);
-  drawStars(); drawPdfInfo();
+  drawStars(); drawPdfInfo(); drawCardView();
 }
 $('#eClose').onclick = () => $('#dEdit').close();
 function readForm(){
   const f = F(), p = editing;
-  for (const k of ['title','year','type','key','journal','volume','number','pages','url','summary','usage','note','status']) p[k] = f[k].value.trim();
+  for (const k of ['title','year','type','key','journal','volume','number','pages','url','summary','usage','note','status','kind']) p[k] = f[k].value.trim();
+  p.genre = f.genre.value === '__new' ? (p.genre || '') : f.genre.value;
   p.doi = normDoi(f.doi.value) || f.doi.value.trim();
   p.authors = f.authors.value.split('\n').map(s => s.trim()).filter(Boolean);
   p.tags = splitTags(f.tags.value);
@@ -655,7 +762,7 @@ $('#eDoi').onclick = async () => {
   if (!doi) return toast('DOI の形が正しくありません（10.xxxx/... の形）');
   try {
     const m = await crossref(doi); readForm();
-    for (const k of ['title','year','journal','volume','number','pages','url','type']) if (m[k]) editing[k] = m[k];
+    for (const k of ['title','year','journal','volume','number','pages','url','type','abstract']) if (m[k]) editing[k] = m[k];
     if (m.authors.length) editing.authors = m.authors;
     delete editing.fromName;
     editing.doi = m.doi;
@@ -746,6 +853,7 @@ async function crossref(doi){
     year: String(m.issued?.['date-parts']?.[0]?.[0] || m.published?.['date-parts']?.[0]?.[0] || ''),
     journal: strip((m['container-title'] || [m.publisher || ''])[0]),
     volume: m.volume || '', number: m.issue || '', pages: m.page || '', doi: m.DOI || doi, url: m.URL || '',
+    abstract: strip(m.abstract).replace(/^(Abstract|ABSTRACT)[\s.:]*/, ''),
   };
 }
 
@@ -892,7 +1000,7 @@ async function offerDoiFetch(){
   if (!confirm(`PDF から DOI が見つかった ${todo.length} 件の書誌情報（タイトル・著者など）を Crossref から取得しますか？\n（送るのは DOI だけです）`)) return;
   let ok = 0;
   for (const p of todo){
-    try { const m = await crossref(p.doi); for (const k of ['type','title','year','journal','volume','number','pages','url']) if (m[k]) p[k] = m[k]; p.authors = m.authors; delete p.fromName; p.key = makeKey(p, papers); ok++; } catch {}
+    try { const m = await crossref(p.doi); for (const k of ['type','title','year','journal','volume','number','pages','url','abstract']) if (m[k]) p[k] = m[k]; p.authors = m.authors; delete p.fromName; p.key = makeKey(p, papers); ok++; } catch {}
   }
   persist(); render(); toast(`${ok} / ${todo.length} 件の書誌情報を取得しました`);
 }
@@ -1034,7 +1142,7 @@ thrust = 推力
 micro aerial vehicle (MAV) = 超小型飛行体（MAV）
 wake capture = 後流捕獲`;
 const HELPER = 'http://127.0.0.1:8789';
-let cfg = {engine: 'code', codeWhere: 'auto', helper: HELPER, token: '', codeModel: '', key: '', model: 'claude-opus-5-5', gloss: DEFAULT_GLOSS, style: 'である', spent: 0};
+let cfg = {engine: 'code', codeWhere: 'auto', qt: 'auto', helper: HELPER, token: '', codeModel: '', key: '', model: 'claude-opus-5-5', gloss: DEFAULT_GLOSS, style: 'である', spent: 0};
 async function loadCfg(){ try { Object.assign(cfg, (await kvGet('claude')) || {}); } catch {} }
 const saveCfg = () => kvSet('claude', cfg);
 const ENG_NAME = {code: 'Claude Code（この PC）', web: 'claude.ai', api: 'API キー'};
@@ -1045,6 +1153,7 @@ function drawEng(){
 function drawCfg(){
   document.querySelectorAll('input[name=eng]').forEach(r => r.checked = r.value === cfg.engine);
   $('#cTok').value = cfg.token; $('#cCodeModel').value = cfg.codeModel; $('#cHelper').value = cfg.helper; $('#cWhere').value = cfg.codeWhere; $('#cRemoteOut').textContent = '';
+  $('#qEng').value = cfg.qt; $('#dlKey').value = ''; $('#dlOut').textContent = '';
   $('#cKey').value = cfg.key; $('#cModel').value = cfg.model; $('#cGloss').value = cfg.gloss; $('#cStyle').value = cfg.style;
   $('#cSpent').textContent = `API キーで使った合計（この端末）: 約 ${Math.round(cfg.spent * YEN).toLocaleString()} 円（$${cfg.spent.toFixed(3)}）`;
   $('#cTestOut').textContent = $('#cTestCodeOut').textContent = '';
@@ -1053,6 +1162,7 @@ function drawCfg(){
 function readCfg(){
   cfg.engine = document.querySelector('input[name=eng]:checked')?.value || 'code';
   cfg.token = $('#cTok').value.trim(); cfg.codeModel = $('#cCodeModel').value; cfg.codeWhere = $('#cWhere').value; rd.target = ''; cfg.helper = $('#cHelper').value.trim().replace(/\/+$/, '') || HELPER;
+  cfg.qt = $('#qEng').value; dlLocal.at = 0;
   cfg.key = $('#cKey').value.trim(); cfg.model = $('#cModel').value; cfg.gloss = $('#cGloss').value.trim(); cfg.style = $('#cStyle').value;
 }
 document.querySelectorAll('input[name=eng]').forEach(r => r.onchange = drawEng);
@@ -1137,6 +1247,7 @@ function mergeRemote(remote){
       changed = true;
     } else {
       if (!L.cloud && raw.cloud){ L.cloud = raw.cloud; changed = true; }
+      if (!L.ja && raw.ja){ L.ja = raw.ja; changed = true; }
       const add = Object.keys(rp).filter(k => !(k in lp));
       if (add.length){ L.ai ||= {summary: '', pages: {}, chat: []}; for (const k of add) L.ai.pages[k] = rp[k]; changed = true; }
     }
@@ -1157,6 +1268,12 @@ async function uploadPdfs(){
     await ghPutNew(`pdfs/${h}.pdf`, b64enc(buf), 'bunken: PDF');
     p.cloud = {hash: h, size: blob.size};
   }
+  for (const p of papers.filter(p => p.ja && !p.ja.up)){ // DeepL で訳した PDF
+    const blob = await fileGet('ja:' + p.ja.hash); if (!blob) continue;
+    setSync('訳した PDF を倉庫に送っています');
+    await ghPutNew(`pdfs/${p.ja.hash}-ja.pdf`, b64enc(await blob.arrayBuffer()), 'bunken: DeepL の訳');
+    p.ja.up = true;
+  }
 }
 function syncNow(quiet = true){
   if (!syncReady()) return Promise.resolve();
@@ -1168,9 +1285,9 @@ function syncNow(quiet = true){
       for (let attempt = 0; ; attempt++){
         const cur = await ghText('library.json');
         const remote = cur ? JSON.parse(cur.text) : {papers: [], deleted: {}};
-        const changed = mergeRemote(remote);
-        const body = {deleted: tomb, papers: forCloud()};
-        const same = cur && JSON.stringify({deleted: remote.deleted || {}, papers: remote.papers || []}) === JSON.stringify(body);
+        const changed = mergeRemote(remote) | mergeGenres(remote);
+        const body = {deleted: tomb, papers: forCloud(), genres, genresAt};
+        const same = cur && JSON.stringify({deleted: remote.deleted || {}, papers: remote.papers || [], genres: remote.genres, genresAt: remote.genresAt}) === JSON.stringify(body);
         if (changed){ await kvSet('papers', papers); await kvSet('tomb', tomb); render(); if (rd.p){ drawTr(); drawSum(); drawQa(); } }
         if (same) break;
         try {
@@ -1229,21 +1346,21 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- 大学の Mac の Claude Code に、論文倉庫経由で頼む ---------- */
-async function remoteAsk({prompt, pages = '', usePdf = true, session = '', onText}){
-  if (!syncReady()) throw new Error('家から大学の Mac に頼むには、先に「☁️ 同期」を設定してください');
-  let hash = '';
-  if (usePdf){
-    hash = rd.hash ||= await sha24(rd.buf);
-    if (rd.p.cloud?.hash !== hash){
-      toast('PDF を論文倉庫に送っています…');
-      await ghPutNew(`pdfs/${hash}.pdf`, b64enc(rd.buf), 'bunken: PDF');
-      rd.p.cloud = {hash, size: rd.buf.byteLength}; persist();
-    }
+async function ensureCloudPdf(){
+  const hash = rd.hash ||= await sha24(rd.buf);
+  if (rd.p.cloud?.hash !== hash){
+    toast('PDF を論文倉庫に送っています…');
+    await ghPutNew(`pdfs/${hash}.pdf`, b64enc(rd.buf), 'bunken: PDF');
+    rd.p.cloud = {hash, size: rd.buf.byteLength}; persist();
   }
+  return hash;
+}
+/** 論文倉庫の jobs/ に依頼を置き、大学の Mac の中継が results/ に書く返事を待つ */
+async function remoteJob(job, msg, limit = 15 * 60000){
+  if (!syncReady()) throw new Error('家から大学の Mac に頼むには、先に「☁️ 同期」を設定してください');
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  await ghPut(`jobs/${id}.json`, utf8b64(JSON.stringify({hash, pages: String(pages || ''), prompt, session, system: systemPrompt(), model: cfg.codeModel, created: Date.now()})), null, 'bunken: 依頼');
-  onText?.('');
-  toast('大学の Mac に頼みました（返事まで 30 秒〜数分）', 4000);
+  await ghPut(`jobs/${id}.json`, utf8b64(JSON.stringify({...job, created: Date.now()})), null, 'bunken: 依頼');
+  toast(msg, 4000);
   const t0 = Date.now(); let taken = false;
   for (;;){
     await sleep(3000);
@@ -1253,19 +1370,26 @@ async function remoteAsk({prompt, pages = '', usePdf = true, session = '', onTex
       if (r.status === 'running'){ taken = true; continue; }
       gh(`results/${id}.json`, {method: 'DELETE', body: {message: 'bunken: 受け取り', sha: m.sha}}).catch(() => {});
       if (r.status === 'error') throw new Error('大学の Mac: ' + r.error);
-      if (r.error) throw new Error('大学の Mac の Claude Code: ' + (r.text || 'エラー'));
-      return {text: r.text, session: r.session};
+      return r;
     }
     if (!taken && Date.now() - t0 > 60000){
       const j = await gh(`jobs/${id}.json`);
       if (j){
         await gh(`jobs/${id}.json`, {method: 'DELETE', body: {message: 'bunken: 取り下げ', sha: j.sha}}).catch(() => {});
-        throw new Error('大学の Mac が依頼を受け取りません。Mac で中継（start-mac.command）が動いていて、⚙︎ Claude の「この PC を家・スマホから使えるようにする」を済ませたか確かめてください');
+        throw new Error('大学の Mac が依頼を受け取りません。Mac で中継（start-mac.command）が動いていて、⚙︎ 設定の「この PC を家・スマホから使えるようにする」を済ませたか確かめてください');
       }
       taken = true; // 依頼が消えている = 受け取られた
     }
-    if (Date.now() - t0 > 15 * 60000) throw new Error('大学の Mac から 15 分返事がありません');
+    if (Date.now() - t0 > limit) throw new Error(`大学の Mac から ${Math.round(limit / 60000)} 分返事がありません`);
   }
+}
+async function remoteAsk({prompt, pages = '', usePdf = true, session = '', onText}){
+  if (!syncReady()) throw new Error('家から大学の Mac に頼むには、先に「☁️ 同期」を設定してください');
+  const hash = usePdf ? await ensureCloudPdf() : '';
+  onText?.('');
+  const r = await remoteJob({hash, pages: String(pages || ''), prompt, session, system: systemPrompt(), model: cfg.codeModel}, '大学の Mac に頼みました（返事まで 30 秒〜数分）');
+  if (r.error) throw new Error('大学の Mac の Claude Code: ' + (r.text || 'エラー'));
+  return {text: r.text, session: r.session};
 }
 /** この端末に中継があればそれを、なければ論文倉庫経由で大学の Mac を使う */
 async function codeTarget(){
@@ -1273,7 +1397,7 @@ async function codeTarget(){
   if (rd.target) return rd.target;
   try {
     const c = new AbortController(); const t = setTimeout(() => c.abort(), 1500);
-    await fetch(cfg.helper + '/status', {signal: c.signal, headers: {'x-bunken-token': cfg.token}}); clearTimeout(t);
+    await fetch(cfg.helper + '/status?quick=1', {signal: c.signal, headers: {'x-bunken-token': cfg.token}}); clearTimeout(t);
     rd.target = 'local';
   } catch { rd.target = syncReady() ? 'remote' : 'local'; }
   return rd.target;
@@ -1296,7 +1420,7 @@ async function helperFetch(path, opt = {}){
   let res;
   try { res = await fetch(cfg.helper + path, {...opt, headers: {'x-bunken-token': cfg.token, ...(opt.headers || {})}}); }
   catch { throw new Error(`中継が動いていません。bunken/helper の ${MOD === '⌘' ? 'start-mac.command' : 'start-windows.bat'} をダブルクリックして起動してください（Chrome がローカル ネットワークへのアクセスを聞いてきたら「許可」）`); }
-  if (res.status === 401) throw new Error('合言葉が違います（中継のウィンドウに出ている合言葉を ⚙︎ Claude に入れてください）');
+  if (res.status === 401) throw new Error('合言葉が違います（中継のウィンドウに出ている合言葉を ⚙︎ 設定 に入れてください）');
   if (res.status === 403) throw new Error('このページからは中継を使えません');
   return res;
 }
@@ -1428,7 +1552,7 @@ function sseLines(buf, onEvent){
 }
 /** Claude に送ってストリーミングで受け取る。戻り値 {text, yen, stop} */
 async function claude({messages, effort = 'medium', maxTokens = 64000, onText, noFallback = false}){
-  if (!cfg.key) throw new Error('API キーが未設定です（⚙︎ Claude から設定）');
+  if (!cfg.key) throw new Error('API キーが未設定です（⚙︎ 設定 から設定）');
   const useFallback = !noFallback && cfg.model !== 'claude-haiku-5-5';
   const body = {model: cfg.model, max_tokens: maxTokens, stream: true, system: systemPrompt(), output_config: {effort}, messages};
   const headers = {'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2026-10-21',
@@ -1496,6 +1620,7 @@ function pageCount(buf){
   return n;
 }
 async function openReader(p){
+  if (rd.temp) return toast('いま概要カードを作っています。終わるまで待つか、上のボタンで止めてください', 4000);
   let blob;
   try { blob = await pdfBlob(p); } catch (e) { return toast(pdfErr(e), 4000); }
   if ($('#dEdit').open) $('#dEdit').close();
@@ -1503,7 +1628,7 @@ async function openReader(p){
   const buf = await blob.arrayBuffer();
   rd.p = p; rd.url = URL.createObjectURL(new Blob([buf], {type: 'application/pdf'})); rd.b64 = null; rd.buf = buf;
   rd.pages = pageCount(buf);
-  rd.hash = '';
+  rd.hash = ''; rd.lang = 'en'; if (rd.jaUrl){ URL.revokeObjectURL(rd.jaUrl); rd.jaUrl = ''; }
   p.ai ||= {summary: '', pages: {}, chat: []};
   p.opened = Date.now(); persist();
   $('#rTitle').textContent = p.title || p.file?.name || '';
@@ -1513,7 +1638,7 @@ async function openReader(p){
   rd.target = '';
   if (/Android/i.test(navigator.userAgent)) document.querySelector('.seg [data-pane="ai"]').click();
   rd.page = 0; goPage(p.lastPage || 1, true);
-  drawSum(); drawQa(); setTab(rd.tab); drawEngNote();
+  drawSum(); drawQa(); setTab(rd.tab); drawEngNote(); drawLang();
 }
 function closeReader(silent){
   if (!rd.p) return;
@@ -1524,12 +1649,12 @@ function closeReader(silent){
   if (!silent) render();
 }
 $('#rClose').onclick = () => closeReader();
-$('#rOpen').onclick = () => { const w = window.open(rd.url + '#page=' + rd.page, '_blank'); if (!w) location.href = rd.url; };
+$('#rOpen').onclick = () => { const u = rd.lang === 'ja' && rd.jaUrl ? rd.jaUrl : rd.url; const w = window.open(u + '#page=' + rd.page, '_blank'); if (!w) location.href = u; };
 function goPage(n, first){
   n = Math.max(1, Math.round(+n || 1)); if (rd.pages) n = Math.min(n, rd.pages);
   if (n === rd.page && !first) return;
   rd.page = n; $('#rPage').value = n;
-  $('#rPdf').src = rd.url + '#page=' + n;
+  $('#rPdf').src = (rd.lang === 'ja' && rd.jaUrl ? rd.jaUrl : rd.url) + '#page=' + n;
   rd.p.lastPage = n; persist();
   drawTr();
   if ($('#trAuto').checked && !first) autoTr();
@@ -1647,27 +1772,444 @@ $('#qaIn').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKe
 $('#qaClear').onclick = () => { if (confirm('この論文との会話を消しますか？')){ rd.p.ai.chat = []; rd.p.ai.codeSession = ''; persist(); drawQa(); } };
 
 // 貼って訳す（PDF は送らない）
-$('#psGo').onclick = async () => {
-  const t = $('#psIn').value.trim(); if (!t) return;
-  $('#psGo').disabled = true; $('#psOut').innerHTML = '<p class="wait">訳しています…</p>';
+$('#psClaude').onclick = async () => {
+  const t = $('#psIn').value.trim(); if (!t) return toast('訳す文を貼ってください');
+  $('#psClaude').disabled = true; $('#psOut').innerHTML = '<p class="wait">訳しています…</p>';
   try {
     const r = await ai({prompt: `次の論文の一節を日本語に訳してください。PDF からのコピーなので、行末の改行やハイフンでの単語の分かれは直して読んでください。訳のあとに、難しい用語があれば「用語メモ」として短く説明してください。\n\n${t}`,
       usePdf: false, effort: 'low', onText: x => $('#psOut').innerHTML = md(x) || '<p class="wait">訳しています…</p>'});
     $('#psOut').innerHTML = md(r.text); costLine(r, '貼って訳す');
   } catch (e) { $('#psOut').innerHTML = ''; toast(e.message, 5000); }
-  finally { $('#psGo').disabled = false; }
+  finally { $('#psClaude').disabled = false; }
 };
-$('#psIn').addEventListener('paste', () => { if ($('#psAuto').checked) setTimeout(() => $('#psGo').click(), 0); });
 $('#eRead').onclick = () => { const p = papers.find(o => o.id === editing.id) || editing; if (!papers.includes(p)) return toast('先に保存してください'); openReader(p); };
 
+/* ---------- ジャンル（Notion のセレクトのように 1 本に 1 つ） ---------- */
+const GCOLORS = [['gray', '灰'], ['brown', '茶'], ['orange', '橙'], ['yellow', '黄'], ['green', '緑'], ['blue', '青'], ['purple', '紫'], ['pink', '桃'], ['red', '赤']];
+const DEFAULT_GENRES = [['FWR（羽ばたきロータ）', 'blue'], ['羽ばたき翼の空力', 'green'], ['昆虫・鳥の飛行', 'yellow'], ['回転翼・プロペラ', 'orange'],
+  ['機構・駆動', 'brown'], ['構造・流体構造連成', 'purple'], ['数値解析（CFD）', 'pink'], ['計測・実験手法', 'gray'], ['制御・飛行試験', 'red'], ['レビュー・解説', 'gray']]
+  .map(([name, color]) => ({name, color}));
+let genres = DEFAULT_GENRES.map(g => ({...g})), genresAt = 0;
+const gColor = name => genres.find(g => g.name === name)?.color || 'gray';
+const gBadge = name => name ? `<span class="gb g-${gColor(name)}">${esc(name)}</span>` : '';
+function saveGenres(){ genresAt = Date.now(); kvSet('genres', {list: genres, at: genresAt}); drawGenreOptions(); scheduleSync(); }
+function addGenre(name){
+  name = String(name || '').trim().slice(0, 40);
+  if (!name || genres.some(g => g.name === name)) return name;
+  const used = genres.map(g => g.color);
+  genres.push({name, color: GCOLORS.map(c => c[0]).find(c => !used.includes(c)) || GCOLORS[genres.length % GCOLORS.length][0]});
+  saveGenres();
+  return name;
+}
+/** 倉庫のジャンル一覧の方が新しければ取り込む（手元の文献が使っている名前は残す） */
+function mergeGenres(remote){
+  if (!Array.isArray(remote.genres) || (remote.genresAt || 0) <= genresAt) return false;
+  const list = remote.genres.filter(g => g && g.name).map(g => ({name: String(g.name), color: GCOLORS.some(c => c[0] === g.color) ? g.color : 'gray'}));
+  for (const p of papers) if (p.genre && !list.some(g => g.name === p.genre)) list.push({name: p.genre, color: gColor(p.genre)});
+  genres = list; genresAt = remote.genresAt; kvSet('genres', {list: genres, at: genresAt}); drawGenreOptions();
+  return true;
+}
+function drawGenreOptions(){
+  const opts = genres.map(g => `<option value="${esc(g.name)}">${esc(g.name)}</option>`).join('');
+  const fv = $('#fGenre').value;
+  $('#fGenre').innerHTML = '<option value="">すべてのジャンル</option>' + opts + '<option value="__none">ジャンルなし</option>';
+  $('#fGenre').value = [...$('#fGenre').options].some(o => o.value === fv) ? fv : '';
+  const sel = F().genre, ev = $('#dEdit').open || editing ? editing?.genre || '' : sel.value;
+  sel.innerHTML = '<option value="">（ジャンルなし）</option>' + opts + (ev && !genres.some(g => g.name === ev) ? `<option value="${esc(ev)}">${esc(ev)}</option>` : '') + '<option value="__new">＋ 新しいジャンル…</option>';
+  sel.value = ev || '';
+}
+function drawGenreList(){
+  const n = {}; papers.forEach(p => { if (p.genre) n[p.genre] = (n[p.genre] || 0) + 1; });
+  $('#gList').innerHTML = genres.map((g, i) => `<div class="grow" data-i="${i}">
+      <span class="gb g-${g.color}">${esc(g.name)}</span>
+      <input data-k="name" value="${esc(g.name)}" aria-label="名前">
+      <select data-k="color" aria-label="色">${GCOLORS.map(([c, l]) => `<option value="${c}"${c === g.color ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <span class="cnt">${n[g.name] || 0} 本</span>
+      <button data-up title="上へ">↑</button><button data-del class="danger" title="削除">✕</button></div>`).join('');
+}
+$('#bGenres').onclick = () => { drawGenreList(); $('#dGenres').showModal(); };
+$('#gList').addEventListener('change', e => {
+  const row = e.target.closest('.grow'); if (!row) return;
+  const g = genres[+row.dataset.i];
+  if (e.target.dataset.k === 'color') g.color = e.target.value;
+  if (e.target.dataset.k === 'name'){
+    const nv = e.target.value.trim();
+    if (!nv || genres.some(x => x !== g && x.name === nv)){ toast('同じ名前のジャンルがあります'); e.target.value = g.name; return; }
+    for (const p of papers) if (p.genre === g.name){ p.genre = nv; p.updated = Date.now(); }
+    g.name = nv; persist();
+  }
+  saveGenres(); drawGenreList(); render();
+});
+$('#gList').addEventListener('click', e => {
+  const row = e.target.closest('.grow'); if (!row) return;
+  const i = +row.dataset.i, g = genres[i];
+  if (e.target.closest('[data-up]') && i > 0){ [genres[i - 1], genres[i]] = [genres[i], genres[i - 1]]; }
+  else if (e.target.closest('[data-del]')){
+    const used = papers.filter(p => p.genre === g.name);
+    if (used.length && !confirm(`「${g.name}」の文献 ${used.length} 本は「ジャンルなし」になります。削除しますか？`)) return;
+    for (const p of used){ p.genre = ''; p.updated = Date.now(); }
+    genres.splice(i, 1); persist();
+  } else return;
+  saveGenres(); drawGenreList(); render();
+});
+$('#gAdd').onclick = () => { const v = $('#gNew').value.trim(); if (!v) return; if (genres.some(g => g.name === v)) return toast('もうあります'); addGenre(v); $('#gNew').value = ''; drawGenreList(); render(); };
+$('#gNew').addEventListener('keydown', e => { if (e.key === 'Enter') $('#gAdd').click(); });
+F().genre.addEventListener('change', e => {
+  if (e.target.value !== '__new') return;
+  const v = prompt('新しいジャンルの名前'); 
+  if (v && v.trim()){ editing.genre = addGenre(v); drawGenreOptions(); e.target.value = editing.genre; }
+  else e.target.value = editing.genre || '';
+});
+
+/* ---------- 一覧の 3 つの見せ方（カード・表・ジャンル別） ---------- */
+function cardLine(p){ return p.card?.one || p.summary || ''; }
+function drawTable(list){
+  $('#table').innerHTML = `<table class="tbl"><thead><tr><th>タイトル・どんな論文か</th><th>ジャンル</th><th>種類</th><th>年</th><th>著者</th><th>状態</th><th>★</th><th></th></tr></thead><tbody>${
+    list.map(p => `<tr class="paper-row" data-id="${p.id}">
+      <td class="tt"><b>${esc(p.title || '(タイトルなし)')}</b>${cardLine(p) ? `<div class="one">${esc(cardLine(p))}</div>` : ''}</td>
+      <td>${gBadge(p.genre)}</td><td class="nw">${esc(p.kind || '')}</td><td class="nw">${esc(p.year)}</td>
+      <td class="nw">${esc(shortAuthors(p.authors))}</td>
+      <td class="nw"><span class="dot" style="display:inline-block;margin:0 4px 0 0;background:var(--s-${p.status})"></span>${STATUS_LABEL[p.status]}</td>
+      <td class="stars nw">${'★'.repeat(p.stars)}</td>
+      <td>${p.file || p.cloud ? `<button class="pdfbtn" data-read="${p.id}">📖 読む</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
+}
+function drawBoard(list){
+  const cols = [...genres.map(g => g.name), ''];
+  for (const p of list) if (p.genre && !cols.includes(p.genre)) cols.splice(cols.length - 1, 0, p.genre);
+  $('#board').innerHTML = cols.map(name => {
+    const ps = list.filter(p => (p.genre || '') === name);
+    if (!ps.length && $('#fGenre').value) return '';
+    return `<div class="col" data-genre="${esc(name)}"><h4>${name ? gBadge(name) : '<span class="gb g-gray">ジャンルなし</span>'} <span class="cnt">${ps.length}</span></h4>${
+      ps.map(p => `<div class="mini paper-row" draggable="true" data-id="${p.id}"><b>${esc(p.title || '(タイトルなし)')}</b>
+        <div class="m">${esc(shortAuthors(p.authors))}${p.year ? ' (' + esc(p.year) + ')' : ''}${p.kind ? ' · ' + esc(p.kind) : ''}</div>
+        ${cardLine(p) ? `<div class="one">${esc(cardLine(p))}</div>` : ''}
+        ${p.file || p.cloud ? `<button class="pdfbtn" data-read="${p.id}">📖 読む</button>` : ''}</div>`).join('')}</div>`;
+  }).join('');
+}
+$('#board').addEventListener('dragstart', e => { const m = e.target.closest('.mini'); if (m){ e.dataTransfer.setData('text/plain', m.dataset.id); e.dataTransfer.effectAllowed = 'move'; } });
+$('#board').addEventListener('dragover', e => { const c = e.target.closest('.col'); if (!c) return; e.preventDefault(); document.querySelectorAll('.col.over').forEach(x => x !== c && x.classList.remove('over')); c.classList.add('over'); });
+$('#board').addEventListener('dragleave', e => { const c = e.target.closest('.col'); if (c && !c.contains(e.relatedTarget)) c.classList.remove('over'); });
+$('#board').addEventListener('drop', e => {
+  const c = e.target.closest('.col'); if (!c) return; e.preventDefault();
+  const p = papers.find(o => o.id === e.dataTransfer.getData('text/plain')); if (!p) return;
+  if ((p.genre || '') !== c.dataset.genre){ p.genre = c.dataset.genre; p.updated = Date.now(); persist(); toast(`「${p.genre || 'ジャンルなし'}」に移しました`); }
+  render();
+});
+
+/* ---------- 概要カード（どんな論文かを Claude が短くまとめる） ---------- */
+const KINDS = ['実験', '数値解析（CFD）', '理論・解析', '設計・製作', 'レビュー・解説', '生物の観察・計測'];
+function cardPrompt(){
+  return `この論文がどういう論文かを一覧で見分けるための「概要カード」を作ってください。論文を読んで、次の形の JSON だけを返してください（前置き・説明・\`\`\` は付けない）。
+{"one": "どんな論文か。何を・どうやって調べ、何が分かったかを日本語 2 文以内で（大事な数値があれば入れる）",
+ "genre": "次のどれか 1 つ: ${genres.map(g => g.name).join(' / ')}（どれにも合わないときだけ新しい短い名前）",
+ "kind": "${KINDS.join(' / ')} のどれか",
+ "keywords": ["日本語の短いキーワードを 3〜6 個"],
+ "method": "方法（装置・条件・解析手法）を 1〜2 文",
+ "result": "主な結果を数値つきで 1〜2 文",
+ "fwr": "羽ばたきロータ（FWR）の研究・卒論でどう使えそうかを 1 文",
+ "abstract": "アブストラクトの原文（英語のまま一字一句。なければ空文字）",
+ "abstract_ja": "アブストラクトの日本語訳"}`;
+}
+function parseCard(t){
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error('概要カードの形で返ってきませんでした。もう一度試してください');
+  let j; try { j = JSON.parse(t.slice(a, b + 1)); } catch { throw new Error('概要カードの形が崩れていました。もう一度試してください'); }
+  const s = (v, n = 1200) => String(v ?? '').trim().slice(0, n);
+  return {one: s(j.one, 400), genre: s(j.genre, 40), kind: s(j.kind, 30), keywords: (Array.isArray(j.keywords) ? j.keywords : []).map(k => s(k, 30)).filter(Boolean).slice(0, 8),
+    method: s(j.method, 600), result: s(j.result, 600), fwr: s(j.fwr, 400), abstract: s(j.abstract, 6000), abstract_ja: s(j.abstract_ja, 6000)};
+}
+function applyCard(p, c){
+  p.card = {one: c.one, keywords: c.keywords, method: c.method, result: c.result, fwr: c.fwr, at: Date.now()};
+  if (!p.genre && c.genre) p.genre = addGenre(c.genre);
+  if (!p.kind && c.kind) p.kind = c.kind;
+  if (c.abstract && !p.abstract) p.abstract = c.abstract;
+  if (c.abstract_ja && (!p.absJa || p.absBy !== 'deepl')){ p.absJa = c.abstract_ja; p.absBy = 'claude'; }
+  p.updated = Date.now();
+}
+/** 読む画面を開かずに、その論文の PDF で Claude に頼む */
+async function withPaper(p, fn){
+  if (rd.p === p && rd.buf) return fn();
+  if (rd.p) throw new Error('読む画面を閉じてからもう一度');
+  const buf = await (await pdfBlob(p)).arrayBuffer();
+  p.ai ||= {summary: '', pages: {}, chat: []};
+  Object.assign(rd, {p, buf, hash: '', b64: null, temp: true, pages: pageCount(buf), url: URL.createObjectURL(new Blob([buf], {type: 'application/pdf'}))});
+  try { return await fn(); }
+  finally { URL.revokeObjectURL(rd.url); Object.assign(rd, {p: null, buf: null, b64: null, hash: '', url: '', temp: false}); }
+}
+async function makeCard(p){
+  const r = await withPaper(p, () => ai({prompt: cardPrompt(), effort: 'low'}));
+  applyCard(p, parseCard(r.text));
+  persist();
+  return r;
+}
+let cardRun = null;
+function drawCardsBtn(){
+  const n = papers.filter(p => (p.file || p.cloud) && !p.card).length;
+  const b = $('#bCards');
+  b.classList.toggle('hide', !cardRun && !n);
+  b.textContent = cardRun ? `📝 ${cardRun.i}/${cardRun.n} 本目を作っています…（押すと止める）` : `📝 概要カードをまとめて作る（${n} 本）`;
+}
+$('#bCards').onclick = async () => {
+  if (cardRun){ cardRun.stop = true; return toast('今の 1 本が終わったら止めます'); }
+  const todo = papers.filter(p => (p.file || p.cloud) && !p.card);
+  if (!todo.length) return;
+  if (cfg.engine === 'api' && !confirm(`API キー（別料金）で ${todo.length} 本の概要カードを作ります。1 本あたり数十円かかります。続けますか？`)) return;
+  if (cfg.engine === 'web' && !confirm(`「claude.ai に手で渡す」設定なので、${todo.length} 本ぶん 1 本ずつ手順の画面が出ます。続けますか？（⚙︎ 設定 で「Claude Code」にすると自動で進みます）`)) return;
+  cardRun = {stop: false, i: 0, n: todo.length}; let ok = 0;
+  try {
+    for (const p of todo){
+      if (cardRun.stop) break;
+      cardRun.i++; drawCardsBtn();
+      try { await makeCard(p); ok++; render(); }
+      catch (e) {
+        toast(`${(p.title || '').slice(0, 30)}: ${e.message}`, 6000);
+        if (/やめました|中継が動いていません|合言葉|受け取りません|同期/.test(e.message)) break;
+      }
+    }
+  } finally { cardRun = null; render(); if (ok) toast(`${ok} 本の概要カードを作りました`); }
+};
+// 編集画面の概要カード
+function pairsHtml(src, ja){
+  const a = String(src || '').split(/\n\s*\n/), b = String(ja || '').split(/\n\s*\n/);
+  if (!ja) return `<div class="abs">${esc(src)}</div>`;
+  if (a.length !== b.length) return `<div class="bi"><div class="src">${esc(src)}</div><div class="ja">${esc(ja)}</div></div>`;
+  return `<div class="bi">${a.map((s, i) => `<div class="src">${esc(s)}</div><div class="ja">${esc(b[i])}</div>`).join('')}</div>`;
+}
+function drawCardView(){
+  const p = editing, c = p.card, out = [];
+  if (c){
+    out.push(`<p class="cone">${esc(c.one)}</p>`);
+    if (c.keywords?.length) out.push(`<div class="tags" style="margin-bottom:6px">${c.keywords.map(k => `<span class="tag">${esc(k)}</span>`).join('')}</div>`);
+    out.push(`<dl class="cardv">${[['方法', c.method], ['結果', c.result], ['FWR・卒論との関係', c.fwr]].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`);
+  }
+  if (p.abstract) out.push(`<details${c ? '' : ' open'}><summary>アブストラクト（原文${p.absJa ? 'と訳' : ''}）</summary>${pairsHtml(p.abstract, p.absJa)}</details>`);
+  $('#eCardView').innerHTML = out.join('') || '<p>まだありません。PDF があれば「Claude で概要カードを作る」で、どんな論文かを短くまとめ、ジャンルも提案します。</p>';
+  $('#eCardGo').textContent = c ? '概要カードを作り直す' : 'Claude で概要カードを作る';
+  $('#eCardGo').disabled = !(p.file || p.cloud);
+  $('#eAbsTr').classList.toggle('hide', !p.abstract || !!p.absJa);
+}
+function mergeIntoEditing(p){
+  readForm();
+  for (const k of ['card', 'abstract', 'absJa', 'absBy']) editing[k] = p[k];
+  if (!editing.genre) editing.genre = p.genre;
+  if (!editing.kind) editing.kind = p.kind;
+  fillForm();
+}
+$('#eCardGo').onclick = async () => {
+  const p = papers.find(o => o.id === editing.id); if (!p) return toast('先に保存してください');
+  if (cardRun) return toast('いま「まとめて作る」が動いています');
+  const b = $('#eCardGo'); b.disabled = true; b.textContent = 'Claude が論文を読んでいます…';
+  try { await makeCard(p); if ($('#dEdit').open && editing.id === p.id) mergeIntoEditing(p); render(); toast('概要カードを作りました'); }
+  catch (e) { toast(e.message, 6000); }
+  finally { if (editing?.id === p.id) drawCardView(); }
+};
+$('#eAbsTr').onclick = async () => {
+  const p = papers.find(o => o.id === editing.id) || editing;
+  if (cfg.qt === 'web') return window.open(deeplWebUrl(editing.abstract), '_blank');
+  const b = $('#eAbsTr'); b.disabled = true; b.textContent = '訳しています…';
+  try {
+    const r = await quickTr(editing.abstract);
+    if (!r.pairs){ window.open(r.web, '_blank'); return; }
+    const ja = r.pairs.map(x => x[1]).join('\n\n'), src = r.pairs.map(x => x[0]).join('\n\n');
+    for (const o of new Set([p, editing])){ o.abstract = src; o.absJa = ja; o.absBy = r.note.includes('DeepL') ? 'deepl' : 'browser'; }
+    if (papers.includes(p)){ p.updated = Date.now(); persist(); }
+    drawCardView(); toast('訳しました（' + r.note + '）');
+  } catch (e) { toast(e.message, 5000); }
+  finally { b.disabled = false; b.textContent = 'アブストラクトを訳す（DeepL など）'; }
+};
+/* ---------- かんたん翻訳（Claude を呼ばずに DeepL・ブラウザの翻訳ですぐ訳す） ---------- */
+const ABBR = /(?:et al|Figs?|Eqs?|Refs?|e\.g|i\.e|cf|vs|No|Vol|pp|approx|resp|Sec|Tab|Ch)\.$/i;
+/** PDF からコピーした文を、段落（長いものは文の切れ目で）に分ける */
+function trChunks(t){
+  const paras = String(t || '').replace(/\r/g, '').replace(/(\w)-\n(\w)/g, '$1-$2') /* 行末で切れた語をつなぐ（leading-edge のようにハイフンは残す） */.split(/\n\s*\n/)
+    .map(x => x.replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim()).filter(Boolean);
+  const out = [];
+  for (const p of paras){
+    if (p.length <= 900){ out.push(p); continue; }
+    let cur = '';
+    for (const s of p.split(/(?<=[.!?])\s+(?=[A-Z(\[])/)){
+      if (cur && cur.length + s.length > 700 && !ABBR.test(cur)){ out.push(cur); cur = s; }
+      else cur = cur ? cur + ' ' + s : s;
+    }
+    if (cur) out.push(cur);
+  }
+  return out.slice(0, 50);
+}
+let browserTr = null, dlLocal = {v: false, at: 0};
+/** この端末の中継に DeepL のキーが入っているか（1 分覚えておく） */
+async function localDeepl(){
+  if (Date.now() - dlLocal.at < 60000) return dlLocal.v;
+  let v = false;
+  try {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 1500);
+    const r = await fetch(cfg.helper + '/status?quick=1', {signal: c.signal, headers: {'x-bunken-token': cfg.token}}); clearTimeout(t);
+    if (r.ok) v = !!(await r.json()).deepl;
+  } catch {}
+  dlLocal = {v, at: Date.now()};
+  return v;
+}
+async function deeplTexts(texts){
+  if (await localDeepl()){
+    const r = await helperFetch('/deepl/text', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({texts, gloss: cfg.gloss})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'DeepL のエラー ' + r.status);
+    return {texts: j.texts, note: 'DeepL'};
+  }
+  if (syncReady()){
+    const r = await remoteJob({type: 'deepl', texts, gloss: cfg.gloss}, '大学の Mac の DeepL に頼みました（10 秒ほど）');
+    return {texts: r.texts, note: '大学の Mac の DeepL'};
+  }
+  throw new Error('DeepL を使うには、この PC で中継を起動して API キーを入れるか、「☁️ 同期」で大学の Mac を使えるようにしてください');
+}
+let browserAv = '';
+async function builtinAv(){ // 'available' | 'downloadable' | 'downloading' | 'unavailable'（答えが遅いブラウザもあるので 3 秒で見切る）
+  if (!('Translator' in self)) return 'unavailable';
+  if (browserAv) return browserAv;
+  try { browserAv = await Promise.race([Translator.availability({sourceLanguage: 'en', targetLanguage: 'ja'}), sleep(3000).then(() => 'unavailable')]); }
+  catch { browserAv = 'unavailable'; }
+  return browserAv;
+}
+async function builtinTexts(texts){
+  if (!('Translator' in self)) throw new Error('このブラウザには翻訳の機能がありません（パソコンの Chrome の新しい版のみ）');
+  if (!browserTr){
+    const av = await builtinAv();
+    if (av === 'unavailable') throw new Error('このブラウザでは英語→日本語の翻訳が使えません');
+    browserTr = await Translator.create({sourceLanguage: 'en', targetLanguage: 'ja',
+      monitor(m){ m.addEventListener('downloadprogress', e => toast(`翻訳データをダウンロード中 ${Math.round(e.loaded * 100)}%（初回だけ）`)); }});
+  }
+  const out = []; for (const t of texts) out.push(await browserTr.translate(t));
+  return {texts: out, note: 'ブラウザの翻訳（端末の中だけで訳す）'};
+}
+const deeplWebUrl = t => 'https://www.deepl.com/translator#en/ja/' + encodeURIComponent(String(t).slice(0, 4500).replace(/\//g, '\\/'));
+/** すぐ訳す。戻り値 {pairs: [[原文, 訳], …], note}。どれも使えなければ {pairs: null, web: DeepL のサイトの URL} */
+async function quickTr(text){
+  const src = trChunks(text);
+  if (!src.length) throw new Error('訳す文がありません');
+  const order = {deepl: ['deepl'], browser: ['browser'], web: []}[cfg.qt] || ['deepl-local', 'browser', 'deepl-remote'];
+  let err = null;
+  for (const e of order){
+    try {
+      if (e === 'deepl-local' && !(await localDeepl())) continue;
+      if (e === 'deepl-remote' && !syncReady()) continue;
+      if (e === 'browser' && cfg.qt !== 'browser' && !browserTr && (await builtinAv()) !== 'available') continue; // 自動ではダウンロードを待たない
+      const r = e === 'browser' ? await builtinTexts(src) : await deeplTexts(src);
+      return {pairs: src.map((s, i) => [s, r.texts[i] || '']), note: r.note};
+    } catch (x) { err = x; }
+  }
+  return {pairs: null, web: deeplWebUrl(src.join('\n\n')), note: err ? err.message : ''};
+}
+function drawPairs(el, r){
+  if (!r.pairs){
+    el.innerHTML = `<p>${r.note ? esc(r.note) + '<br>' : ''}DeepL のサイト（スマホは DeepL アプリ）で開いて訳せます。</p><p><a class="btnlink" href="${r.web}" target="_blank" rel="noopener">DeepL で開く ↗</a></p>`;
+    return;
+  }
+  el.innerHTML = `<div class="bi">${r.pairs.map(([s, j]) => `<div class="src">${esc(s)}</div><div class="ja">${esc(j)}</div>`).join('')}</div>
+    <p class="tnote">${esc(r.note)}　<a href="${deeplWebUrl(r.pairs.map(x => x[0]).join('\n\n'))}" target="_blank" rel="noopener">DeepL のサイトでも見る ↗</a></p>`;
+}
+$('#psGo').onclick = async () => {
+  const t = $('#psIn').value.trim(); if (!t) return toast('訳す文を貼ってください');
+  if (cfg.qt === 'web') return window.open(deeplWebUrl(trChunks(t).join('\n\n')), '_blank');
+  $('#psGo').disabled = true; $('#psOut').innerHTML = '<p class="wait">訳しています…</p>';
+  try { const r = await quickTr(t); drawPairs($('#psOut'), r); if (r.pairs) $('#rCost').textContent = 'すぐ訳す: ' + r.note + '（追加料金なし）'; }
+  catch (e) { $('#psOut').innerHTML = ''; toast(e.message, 5000); }
+  finally { $('#psGo').disabled = false; }
+};
+$('#psClip').onclick = async () => {
+  let t = '';
+  try { t = await navigator.clipboard.readText(); } catch { return toast('コピーした文を読めませんでした。下の欄に貼ってください'); }
+  if (!t.trim()) return toast('コピーした文がありません。PDF で文を選んでコピーしてから押してください');
+  $('#psIn').value = t; $('#psGo').click();
+};
+$('#psIn').addEventListener('paste', () => { if ($('#psAuto').checked) setTimeout(() => $('#psGo').click(), 0); });
+// 設定画面: DeepL のキー（中継に保存する）
+function usageText(u){
+  if (!u || !u.character_limit) return '';
+  return `今月 ${Number(u.character_count).toLocaleString()} / ${Number(u.character_limit).toLocaleString()} 字（残り ${Math.max(0, u.character_limit - u.character_count).toLocaleString()} 字）`;
+}
+$('#dlSave').onclick = async () => {
+  readCfg();
+  const key = $('#dlKey').value.trim(); if (!key) return $('#dlOut').textContent = 'DeepL の API キーを貼ってください';
+  $('#dlOut').textContent = '確かめています…';
+  try {
+    const r = await helperFetch('/deepl/key', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({key})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || r.status);
+    $('#dlKey').value = ''; dlLocal = {v: true, at: Date.now()}; saveCfg();
+    $('#dlOut').textContent = '✓ 中継に保存しました。' + usageText(j.usage);
+  } catch (e) { $('#dlOut').textContent = '✗ ' + e.message; }
+};
+$('#dlUsage').onclick = async () => {
+  readCfg(); $('#dlOut').textContent = '確かめています…';
+  try {
+    const r = await helperFetch('/deepl/usage', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || r.status);
+    $('#dlOut').textContent = j.deepl ? '✓ DeepL のキーあり。' + usageText(j.usage) : 'この PC の中継には、まだ DeepL のキーが入っていません';
+  } catch (e) { $('#dlOut').textContent = '✗ ' + e.message; }
+};
+
+/* ---------- PDF まるごと DeepL で訳す（レイアウトそのまま） ---------- */
+async function jaBlob(p){
+  const key = 'ja:' + p.ja.hash;
+  const c = await fileGet(key); if (c) return c;
+  if (!syncReady()) throw new Error('訳した PDF はほかの端末にあります（「☁️ 同期」を設定すると読めます）');
+  toast('論文倉庫から訳した PDF を取ってきています…', 4000);
+  const buf = await gh(`pdfs/${p.ja.hash}-ja.pdf`, {raw: true});
+  if (!buf) throw new Error('論文倉庫に訳した PDF がありません');
+  const blob = new Blob([buf], {type: 'application/pdf'}); await fileSet(key, blob); return blob;
+}
+function drawLang(){
+  $('#rLang').classList.toggle('hide', !rd.p?.ja);
+  document.querySelectorAll('#rLang button').forEach(b => b.classList.toggle('on', b.dataset.lang === (rd.lang || 'en')));
+  $('#trDoc').textContent = rd.p?.ja ? 'DeepL の訳 PDF を見る' : 'PDF まるごと DeepL で訳す';
+}
+async function showLang(l){
+  if (l === 'ja' && !rd.jaUrl){
+    try { rd.jaUrl = URL.createObjectURL(await jaBlob(rd.p)); } catch (e) { return toast(e.message, 5000); }
+  }
+  rd.lang = l; drawLang();
+  $('#rPdf').src = (l === 'ja' ? rd.jaUrl : rd.url) + '#page=' + rd.page;
+  if (l === 'ja' && $('#reader').dataset.pane === 'ai' && matchMedia('(max-width:820px)').matches) document.querySelector('.seg [data-pane="pdf"]').click();
+}
+document.querySelectorAll('#rLang button').forEach(b => b.onclick = () => showLang(b.dataset.lang));
+$('#trDoc').onclick = async () => {
+  const p = rd.p;
+  if (p.ja) return showLang('ja');
+  if (cfg.qt === 'browser' || cfg.qt === 'web') return toast('PDF まるごとの訳は DeepL（API キー）だけでできます');
+  if (!confirm('この論文の PDF を DeepL でまるごと訳します（図や式の位置はそのまま、文だけ日本語になります）。\nDeepL の無料枠を 1 本で 5 万字ぶん使い、数分かかります。続けますか？')) return;
+  const b = $('#trDoc'); b.disabled = true; b.textContent = 'DeepL が PDF を訳しています（数分）…';
+  try {
+    const hash = rd.hash ||= await sha24(rd.buf);
+    let blob;
+    if (await localDeepl()){
+      const go = () => helperFetch('/deepl/doc', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({hash, gloss: cfg.gloss})});
+      let res = await go();
+      if (res.status === 409){ await helperFetch('/pdf', {method: 'POST', headers: {'content-type': 'application/pdf'}, body: rd.buf}); res = await go(); }
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'DeepL のエラー ' + res.status);
+      blob = new Blob([await res.arrayBuffer()], {type: 'application/pdf'});
+
+    } else if (syncReady()){
+      await ensureCloudPdf();
+      await remoteJob({type: 'deepl-doc', hash, gloss: cfg.gloss}, '大学の Mac の DeepL に PDF の訳を頼みました（数分）', 30 * 60000);
+      const buf = await gh(`pdfs/${hash}-ja.pdf`, {raw: true});
+      if (!buf) throw new Error('訳した PDF が論文倉庫に見つかりません');
+      blob = new Blob([buf], {type: 'application/pdf'});
+    } else throw new Error('DeepL を使うには、この PC で中継を起動して API キーを入れるか、「☁️ 同期」で大学の Mac を使えるようにしてください');
+    await fileSet('ja:' + hash, blob);
+    p.ja = {hash, at: Date.now(), up: !(await localDeepl())}; p.updated = Date.now(); persist(); // 同期のときに倉庫へ送る
+    if (rd.p === p){ rd.jaUrl = URL.createObjectURL(blob); showLang('ja'); toast('訳した PDF を表示しました（上の「原文／訳」で切り替え）', 4000); }
+  } catch (e) { toast(e.message, 6000); }
+  finally { b.disabled = false; drawLang(); }
+};
+
 /* ---------- 一覧の操作 ---------- */
-$('#list').addEventListener('click', e => {
-  const rd = e.target.closest('[data-read]');
-  if (rd){ e.stopPropagation(); return openReader(papers.find(p => p.id === rd.dataset.read)); }
-  const li = e.target.closest('.paper'); if (li) openEdit(papers.find(p => p.id === li.dataset.id));
+for (const id of ['#list', '#table', '#board']) $(id).addEventListener('click', e => {
+  const r = e.target.closest('[data-read]');
+  if (r){ e.stopPropagation(); return openReader(papers.find(p => p.id === r.dataset.read)); }
+  const li = e.target.closest('.paper, .paper-row'); if (li) openEdit(papers.find(p => p.id === li.dataset.id));
 });
 $('#tagChips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; tagFilter = tagFilter === c.dataset.tag ? '' : c.dataset.tag; render(); });
-for (const id of ['#q', '#fStatus', '#fSort']) $(id).addEventListener('input', () => { render(); kvSet('view', {status: $('#fStatus').value, sort: $('#fSort').value}); });
+for (const id of ['#q', '#fStatus', '#fSort', '#fGenre', '#fView']) $(id).addEventListener('input', () => { render(); kvSet('view', {status: $('#fStatus').value, sort: $('#fSort').value, genre: $('#fGenre').value, view: $('#fView').value}); });
 $('#fStatus').insertAdjacentHTML('beforeend', STATUS.map(([v, l]) => `<option value="${v}">${l}</option>`).join(''));
 F().status.innerHTML = STATUS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 document.addEventListener('keydown', e => {
@@ -1691,12 +2233,14 @@ document.addEventListener('keydown', e => {
     $('#fsAuto').checked = !!(await kvGet('autoSave'));
     await loadCfg(); $('#trAuto').checked = !!(await kvGet('trAuto'));
     Object.assign(sync, (await kvGet('sync')) || {}); tomb = (await kvGet('tomb')) || {};
+    const gs = await kvGet('genres'); if (gs?.list){ genres = gs.list; genresAt = gs.at || 0; }
+    drawGenreOptions();
     let fixed = 0; // 前の版で取り込んだ「2013 Lentink 題名」のような文献に年・著者を入れる
     for (const p of papers) if (!p.year && !p.authors?.length){
       const m = metaFromName(p.title || ''); if (m.year){ Object.assign(p, m); p.updated = Date.now(); fixed++; }
     }
     if (fixed) await kvSet('papers', papers);
-    const v = await kvGet('view'); if (v){ $('#fStatus').value = v.status || ''; $('#fSort').value = v.sort || 'added'; }
+    const v = await kvGet('view'); if (v){ $('#fStatus').value = v.status || ''; $('#fSort').value = v.sort || 'added'; $('#fView').value = v.view || 'card'; if (v.genre) $('#fGenre').value = v.genre; if (!$('#fGenre').value) $('#fGenre').value = ''; }
   } catch (e) { toast('読み込みに失敗: ' + e.message); }
   render();
   // 前回の許可が残っていれば（Chrome の「毎回許可する」）、起動時に新しい PDF を探す

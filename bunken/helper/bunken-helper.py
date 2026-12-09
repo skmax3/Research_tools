@@ -5,6 +5,9 @@ Web 版の文献管理から、この PC の Claude Code（claude コマンド�
 論文の翻訳・要約・質問をさせる。Claude Code は claude.ai のサブスクリプション（Pro / Max）
 の範囲で動くので、API の従量課金はかからない（ただしプランの利用上限は減る）。
 
+DeepL の API キーを入れておくと、Claude を呼ばずに DeepL でもすぐ訳せる（文の訳・PDF まるごとの訳）。
+DeepL の API はブラウザから直接呼べない（キーを守るため）ので、この中継が代わりに呼ぶ。キーはこの PC の中にだけ保存する。
+
 頼まれ方は 2 通り:
 1. 同じ PC のブラウザから直接（http://127.0.0.1:8789）
 2. 遠隔: 自分の非公開 GitHub リポジトリ（論文倉庫）の jobs/ に置かれた依頼を数秒ごとに見に行き、
@@ -33,11 +36,13 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = 2
+VERSION = 3
 PORT = int(os.environ.get("BUNKEN_PORT", "8789"))
 HOME = os.path.join(os.path.expanduser("~"), ".bunken-helper")
 PDFS = os.path.join(HOME, "pdfs")
 REMOTE_FILE = os.path.join(HOME, "remote.json")
+DEEPL_FILE = os.path.join(HOME, "deepl.json")
+DEEPL_API = os.environ.get("BUNKEN_DEEPL_API", "").rstrip("/")  # テスト用
 GH_API = os.environ.get("BUNKEN_GH_API", "https://api.github.com").rstrip("/")
 POLL_SEC = float(os.environ.get("BUNKEN_POLL", "6"))
 ORIGINS = {"https://skmax3.github.io", "http://localhost:8765", "http://127.0.0.1:8765"}
@@ -193,6 +198,116 @@ def run_claude(req, emit):
                 proc.kill()
 
 
+# ───────── DeepL（キーはこの PC にだけ保存） ─────────
+class DeepL:
+    def __init__(self):
+        self.cfg = {}
+        try:
+            with open(DEEPL_FILE, encoding="utf-8") as f:
+                self.cfg = json.load(f)
+        except (OSError, ValueError):
+            self.cfg = {}
+
+    @property
+    def on(self):
+        return bool(self.cfg.get("key"))
+
+    def set(self, key):
+        self.cfg = {"key": key.strip()} if key.strip() else {}
+        secret_file(DEEPL_FILE, json.dumps(self.cfg))
+
+    def base(self):
+        if DEEPL_API:
+            return DEEPL_API
+        return "https://api-free.deepl.com" if self.cfg.get("key", "").endswith(":fx") else "https://api.deepl.com"
+
+    def req(self, method, path, body=None, ctype="application/json", raw=False, timeout=60):
+        if not self.on:
+            raise RuntimeError("DeepL の API キーがこの中継に入っていません（⚙︎ 設定 →「かんたん翻訳」で入れる）")
+        data = json.dumps(body).encode("utf-8") if ctype == "application/json" and body is not None else body
+        r = urllib.request.Request(self.base() + path, data=data, method=method, headers={
+            "Authorization": "DeepL-Auth-Key " + self.cfg["key"], "User-Agent": "bunken-helper",
+            **({"Content-Type": ctype} if data is not None else {})})
+        try:
+            with urllib.request.urlopen(r, timeout=timeout) as res:
+                b = res.read()
+                return b if raw else (json.loads(b) if b else {})
+        except urllib.error.HTTPError as e:
+            msg = e.read()[:300].decode("utf-8", "replace")
+            hint = {403: "DeepL の API キーが正しくありません", 456: "今月の DeepL の無料枠（50 万字）を使い切りました",
+                    429: "DeepL が混んでいます。少し待ってもう一度", 413: "大きすぎて DeepL に送れません"}.get(e.code, "DeepL のエラー")
+            raise RuntimeError(f"{hint}（{e.code}: {msg}）") from e
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"DeepL につながりません: {e.reason}") from e
+
+    def glossary(self, gloss):
+        """用語集（「原語 = 訳語」の行）を DeepL の用語集にする。同じ内容なら作り直さない"""
+        rows = []
+        for line in str(gloss or "").splitlines():
+            if "=" in line:
+                a, b = (x.strip().replace("\t", " ") for x in line.split("=", 1))
+                if a and b:
+                    rows.append(f"{a}\t{b}")
+        if not rows:
+            return None
+        tsv = "\n".join(rows)
+        h = hashlib.sha256(tsv.encode("utf-8")).hexdigest()[:16]
+        if self.cfg.get("glossHash") == h and self.cfg.get("glossId"):
+            return self.cfg["glossId"]
+        try:
+            g = self.req("POST", "/v2/glossaries", {"name": "bunken-" + h, "source_lang": "en", "target_lang": "ja",
+                                                     "entries": tsv, "entries_format": "tsv"})
+        except RuntimeError:
+            return None  # 用語集が作れなくても訳はする
+        self.cfg.update(glossHash=h, glossId=g.get("glossary_id"))
+        secret_file(DEEPL_FILE, json.dumps(self.cfg))
+        return self.cfg["glossId"]
+
+    def text(self, texts, gloss=""):
+        texts = [str(t) for t in texts][:50]
+        if not texts or sum(len(t) for t in texts) > 100000:
+            raise RuntimeError("訳す文が空か、長すぎます（10 万字まで）")
+        body = {"text": texts, "target_lang": "JA", "source_lang": "EN"}
+        gid = self.glossary(gloss)
+        if gid:
+            body["glossary_id"] = gid
+        r = self.req("POST", "/v2/translate", body)
+        return [t.get("text", "") for t in r.get("translations", [])]
+
+    def usage(self):
+        return self.req("GET", "/v2/usage")
+
+    def doc(self, pdf, name="paper.pdf", gloss=""):
+        """PDF をまるごと訳す（レイアウトはそのまま）。訳した PDF を返す"""
+        bnd = "bunken" + secrets.token_hex(8)
+        parts = []
+        fields = {"target_lang": "JA", "source_lang": "EN"}
+        gid = self.glossary(gloss)
+        if gid:
+            fields["glossary_id"] = gid
+        for k, v in fields.items():
+            parts.append(f'--{bnd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+        parts.append(f'--{bnd}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+                     f'Content-Type: application/pdf\r\n\r\n'.encode() + pdf + b"\r\n")
+        parts.append(f"--{bnd}--\r\n".encode())
+        d = self.req("POST", "/v2/document", b"".join(parts), ctype="multipart/form-data; boundary=" + bnd, timeout=180)
+        did, dkey = d["document_id"], d["document_key"]
+        t0 = time.time()
+        while True:
+            time.sleep(min(5, max(0.2, float(os.environ.get("BUNKEN_DEEPL_POLL", "3")))))
+            st = self.req("POST", f"/v2/document/{did}", {"document_key": dkey})
+            if st.get("status") == "done":
+                break
+            if st.get("status") == "error":
+                raise RuntimeError("DeepL が PDF を訳せませんでした: " + str(st.get("error_message") or st.get("message") or ""))
+            if time.time() - t0 > 20 * 60:
+                raise RuntimeError("DeepL の PDF の訳が 20 分たっても終わりません")
+        return self.req("POST", f"/v2/document/{did}/result", {"document_key": dkey}, raw=True, timeout=300)
+
+
+DEEPL = DeepL()
+
+
 # ───────── 遠隔（論文倉庫 = 非公開 GitHub リポジトリ の jobs/ を見に行く） ─────────
 class Remote:
     def __init__(self):
@@ -297,9 +412,23 @@ class Remote:
                         raise RuntimeError("論文倉庫に PDF がありません（同期してからもう一度）")
                     with open(pdf_path(h), "wb") as f:
                         f.write(data)
-            r = run_claude(job, lambda o: None)
-            out = ({"status": "done", "text": r.get("text", ""), "session": r.get("session", ""), "error": r.get("error", False)}
-                   if r.get("type") == "done" else {"status": "error", "error": r.get("error", "")})
+            kind = job.get("type") or "ask"
+            if kind == "deepl":
+                out = {"status": "done", "texts": DEEPL.text(job.get("texts") or [], job.get("gloss", ""))}
+            elif kind == "deepl-doc":
+                with open(pdf_path(h), "rb") as f:
+                    ja = DEEPL.doc(f.read(), gloss=job.get("gloss", ""))
+                body = {"message": "bunken: DeepL の訳", "content": base64.b64encode(ja).decode()}
+                try:
+                    self.gh("PUT", f"pdfs/{h}-ja.pdf", body)
+                except RuntimeError as e:
+                    if "422" not in str(e):  # もうある
+                        raise
+                out = {"status": "done", "ja": h}
+            else:
+                r = run_claude(job, lambda o: None)
+                out = ({"status": "done", "text": r.get("text", ""), "session": r.get("session", ""), "error": r.get("error", False)}
+                       if r.get("type") == "done" else {"status": "error", "error": r.get("error", "")})
         except Exception as e:  # noqa: BLE001
             out = {"status": "error", "error": str(e)[:500]}
         try:
@@ -363,13 +492,13 @@ class Handler(BaseHTTPRequestHandler):
         if not self.guard():
             return
         ver = ""
-        if CLAUDE:
+        if CLAUDE and "quick" not in self.path:
             try:
                 ver = subprocess.run([CLAUDE, "--version"], capture_output=True, text=True, timeout=20, env=child_env()).stdout.strip()
             except Exception as e:  # noqa: BLE001
                 ver = f"（確認できません: {e}）"
         self.reply(200, {"app": "bunken-helper", "version": VERSION, "claude": CLAUDE or "", "claudeVersion": ver,
-                         "remote": REMOTE.info()})
+                         "remote": REMOTE.info(), "deepl": DEEPL.on})
 
     # ---- POST /pdf, /ask, /remote ----
     def do_POST(self):
@@ -393,6 +522,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "JSON が読めません"})
         if route == "/ask":
             return self.ask(req)
+        if route.startswith("/deepl/"):
+            return self.deepl(route, req)
         if route == "/remote":
             repo = str(req.get("repo", ""))
             if req.get("enabled") and not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
@@ -400,6 +531,39 @@ class Handler(BaseHTTPRequestHandler):
             REMOTE.set(repo, str(req.get("token", "")), bool(req.get("enabled")))
             return self.reply(200, {"remote": REMOTE.info()})
         self.reply(404, {"error": "not found"})
+
+    def deepl(self, route, req):
+        try:
+            if route == "/deepl/key":
+                DEEPL.set(str(req.get("key", "")))
+                if not DEEPL.on:
+                    return self.reply(200, {"deepl": False})
+                try:
+                    u = DEEPL.usage()
+                except RuntimeError:
+                    DEEPL.set("")
+                    raise
+                return self.reply(200, {"deepl": True, "usage": u})
+            if route == "/deepl/usage":
+                return self.reply(200, {"deepl": DEEPL.on, "usage": DEEPL.usage() if DEEPL.on else None})
+            if route == "/deepl/text":
+                return self.reply(200, {"texts": DEEPL.text(req.get("texts") or [], req.get("gloss", ""))})
+            if route == "/deepl/doc":
+                h = req.get("hash")
+                if not valid_hash(h) or not os.path.exists(pdf_path(h)):
+                    return self.reply(409, {"need": "pdf"})
+                with open(pdf_path(h), "rb") as f:
+                    ja = DEEPL.doc(f.read(), gloss=req.get("gloss", ""))
+                self.send_response(200)
+                self.cors()
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Length", str(len(ja)))
+                self.end_headers()
+                self.wfile.write(ja)
+                return None
+        except RuntimeError as e:
+            return self.reply(502, {"error": str(e)})
+        return self.reply(404, {"error": "not found"})
 
     def ask(self, req):
         h = req.get("hash")
@@ -436,11 +600,12 @@ def main():
     print(" 文献管理 × Claude Code 中継  を起動しました")
     print("──────────────────────────────────────────")
     print(f" 合言葉: {TOKEN}")
-    print("   文献管理の「⚙︎ Claude」→「Claude Code」に入れてください。")
+    print("   文献管理の「⚙︎ 設定」→「Claude Code」に入れてください。")
     if CLAUDE:
         print(f" claude コマンド: {CLAUDE}")
     else:
         print(" ⚠️ claude コマンドが見つかりません。Claude Code を入れて、ターミナルで claude を一度起動してログインしてください。")
+    print(" DeepL: " + ("API キーあり（Claude を呼ばずにすぐ訳せます）" if DEEPL.on else "未設定（使うなら ⚙︎ 設定 →「かんたん翻訳」でキーを入れる）"))
     if REMOTE.on:
         print(f" 🌐 遠隔: 論文倉庫 {REMOTE.cfg.get('repo')} の依頼を {POLL_SEC:g} 秒ごとに見に行きます（家のスマホなどから使えます）")
     print(" 使っている間は、このウィンドウを開いたままにしてください（閉じると止まります）。")

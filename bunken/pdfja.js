@@ -729,6 +729,8 @@ class PdfDoc {
     if (V === 5){
       const UE = this.get(enc, 'UE').b, pw = new Uint8Array(0);
       const hash = R >= 6 ? hashR6 : (p, salt, u) => sha256(concat([p, salt, u]));
+      const chk = hash(pw, U.subarray(32, 40), new Uint8Array(0));
+      if (chk.some((v, i) => v !== U[i])) throw new Error('パスワードのかかった PDF は読めません（パスワードを外した PDF で試してください）');
       const key = hash(pw, U.subarray(40, 48), new Uint8Array(0));
       const fileKey = AES.decrypt(key, concat([new Uint8Array(16), UE, new Uint8Array(16).fill(16)])).subarray(0, 32);
       this.crypt = {method: 'aes256', key: fileKey};
@@ -741,7 +743,17 @@ class PdfDoc {
     if (R >= 4 && !this.encMeta) parts.push(new Uint8Array([255, 255, 255, 255]));
     let key = md5(concat(parts));
     if (R >= 3) for (let i = 0; i < 50; i++) key = md5(key.subarray(0, len));
-    this.crypt = {method, key: key.subarray(0, len)};
+    // 空のパスワードで開けるか確かめる
+    const fk = key.subarray(0, len);
+    let ok;
+    if (R === 2) ok = rc4(fk, PAD).every((v, i) => v === U[i]);
+    else {
+      let x = rc4(fk, md5(concat([PAD, idb])));
+      for (let i = 1; i <= 19; i++) x = rc4(fk.map(b => b ^ i), x);
+      ok = x.every((v, i) => v === U[i]);
+    }
+    if (!ok) throw new Error('パスワードのかかった PDF は読めません（パスワードを外した PDF で試してください）');
+    this.crypt = {method, key: fk};
     void hashR6;
   }
   objKey(id, gen){

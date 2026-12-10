@@ -1409,7 +1409,8 @@ async function ensureCloudPdf(){
   return hash;
 }
 /** 論文倉庫の jobs/ に依頼を置き、大学の Mac の中継が results/ に書く返事を待つ */
-const OLD_MAC = '大学の Mac の中継が古い版です。Mac で「最新版にアップデート…」を押して、中継（start-mac.command）を起動し直してください';
+const UPDATE_HOW = '研究ツール集のフォルダを最新にして（GitHub Desktop なら「Fetch origin」→「Pull origin」を押す）、中継（Mac は bunken/helper/start-mac.command、Windows は start-windows.bat）を起動し直してください';
+const OLD_MAC = '大学の Mac の中継が古い版です。大学の Mac で' + UPDATE_HOW;
 async function remoteJob(job, msg, limit = 15 * 60000){
   if (!syncReady()) throw new Error('家から大学の Mac に頼むには、先に「☁️ 同期」を設定してください');
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1485,7 +1486,7 @@ async function sha24(buf){
 }
 /** 中継に頼む。戻り値 {text, session} */
 async function codeAsk({prompt, pages = '', usePdf = true, session = '', onText, images}){
-  if (images?.length){ await localDeepl(); if (dlLocal.ver && dlLocal.ver < 4) throw new Error('この PC の中継が古い版です（図を Claude に見せられません）。研究ツール集のフォルダを最新にして（Mac はメニューバーの「最新版にアップデート…」）、中継を起動し直してください'); }
+  if (images?.length){ await localDeepl(); if (dlLocal.ver && dlLocal.ver < 4) throw new Error('この PC の中継が古い版です（図を Claude に見せられません）。' + UPDATE_HOW); }
   const hash = usePdf ? (rd.hash ||= await sha24(rd.buf)) : '';
   const body = () => JSON.stringify({hash, pages: String(pages || ''), prompt, session, system: systemPrompt(), model: cfg.codeModel, ...(images?.length ? {images} : {})});
   let res = await helperFetch('/ask', {method: 'POST', headers: {'content-type': 'application/json'}, body: body()});
@@ -2106,7 +2107,7 @@ async function localDeepl(){
 }
 async function deeplTexts(texts, {tags = false} = {}){
   if (await localDeepl()){
-    if (tags && dlLocal.ver < 4) throw new Error('この PC の中継が古い版です。研究ツール集のフォルダを最新にして（Mac はメニューバーの「最新版にアップデート…」）、中継を起動し直してください');
+    if (tags && dlLocal.ver < 4) throw new Error('この PC の中継が古い版です。' + UPDATE_HOW);
     const r = await helperFetch('/deepl/text', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({texts, gloss: glossText(), tags})});
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'DeepL のエラー ' + r.status);
@@ -2476,7 +2477,7 @@ $('#jaGo').onclick = async () => {
     if (todo.length){
       const out = await deeplTexts(todo, {tags: true});
       glossErr = out.glossError || '';
-      if (!out.texts || out.texts.length !== todo.length) throw new Error('DeepL の訳が途中までしか返ってきません。中継を最新版にしてください（研究ツール集のフォルダを最新にして、中継を起動し直す）');
+      if (!out.texts || out.texts.length !== todo.length) throw new Error('DeepL の訳が途中までしか返ってきません。中継が古い版かもしれません。' + UPDATE_HOW);
       got = out.texts;
     }
     const dict = {...(jaCache?.tr || {})};

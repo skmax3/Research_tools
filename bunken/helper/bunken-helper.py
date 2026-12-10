@@ -503,7 +503,7 @@ class Remote:
         try:
             sha = self.put_json(path, {"status": "running", "at": time.time(), "v": VERSION}, msg="bunken: running")
             if int(job.get("min") or 0) > VERSION:
-                raise RuntimeError("大学の Mac の中継が古い版です。Mac で「最新版にアップデート…」を押して、中継を起動し直してください")
+                raise RuntimeError("大学の Mac の中継が古い版です。大学の Mac で研究ツール集のフォルダを最新にして（GitHub Desktop なら「Fetch origin」→「Pull origin」を押す）、中継（Mac は bunken/helper/start-mac.command、Windows は start-windows.bat）を起動し直してください")
             h = job.get("hash")
             if h:
                 if not valid_hash(h):

@@ -536,9 +536,10 @@ class PdfDoc {
     this.xref = new Map(); this.cache = new Map(); this.trailer = new Dict();
     this.crypt = null;
     try { this.readXrefChain(); } catch (e) { this.xref.clear(); }
-    if (!this.trailer.get('Root') || !this.getObj(this.trailer.get('Root'))) this.rebuild();
+    // 暗号は、ほかのオブジェクト（オブジェクトストリームの中の Root など）を読む前に用意する
     const enc = this.trailer.get('Encrypt');
-    if (enc) this.setupCrypt(this.resolve(enc));
+    if (enc){ this.setupCrypt(this.resolve(enc)); this.cache.clear(); }
+    if (!this.trailer.get('Root') || !this.getObj(this.trailer.get('Root'))) this.rebuild();
   }
   /* ---- xref ---- */
   readXrefChain(){
@@ -610,6 +611,13 @@ class PdfDoc {
     while ((m = re2.exec(s))){
       try { const d = parseObj(new Lexer(this.u, m.index + 7)); for (const k of d.keys()) tr.set(k, d.get(k)); } catch {}
     }
+    // 先に XRef ストリームから Encrypt などを拾い、暗号を用意してから、オブジェクトストリームを読む
+    for (const [id, e] of [...this.xref]){
+      const o = this.getObj(new Ref(id, e.gen));
+      if (o instanceof Stream && isName(o.dict.get('Type'), 'XRef')) for (const k of ['Root', 'Info', 'Encrypt', 'ID']) if (o.dict.get(k) && !tr.get(k)) tr.set(k, o.dict.get(k));
+    }
+    if (!this.crypt && tr.get('Encrypt')){ const t0 = this.trailer; this.trailer = tr; try { this.setupCrypt(this.resolve(tr.get('Encrypt'))); } finally { this.trailer = t0; } }
+    this.cache.clear();
     // オブジェクトストリームの中身も登録し、Root を探す
     for (const [id, e] of [...this.xref]){
       const o = this.getObj(new Ref(id, e.gen));
@@ -1220,7 +1228,9 @@ function interpretPage(doc, page, opts = {}){
           if (st === 'Image'){
             const pts = [[0, 0], [1, 1], [1, 0], [0, 1]].map(([u, v]) => apply(gs.ctm, u, v));
             out.images.push({ref: ref instanceof Ref ? ref.num : null, x0: Math.min(...pts.map(p => p[0])), y0: Math.min(...pts.map(p => p[1])), x1: Math.max(...pts.map(p => p[0])), y1: Math.max(...pts.map(p => p[1])),
-              pw: num(doc.get(x, 'Width')), ph: num(doc.get(x, 'Height')), sid: si, oi: i, name: a[0].n});
+              pw: num(doc.get(x, 'Width')), ph: num(doc.get(x, 'Height')), sid: si, oi: i, name: a[0].n,
+              // まっすぐ（回転・裏返しなし）に置かれているか。図の中の字の位置合わせはこのときだけ
+              up: Math.abs(gs.ctm[1]) < 1e-6 * Math.abs(gs.ctm[0]) + 1e-9 && Math.abs(gs.ctm[2]) < 1e-6 * Math.abs(gs.ctm[3]) + 1e-9 && gs.ctm[0] > 0 && gs.ctm[3] > 0});
           } else if (st === 'Form' && depth < 8){
             const fm = (doc.get(x, 'Matrix') || [1, 0, 0, 1, 0, 0]).map(v => num(doc.resolve(v)));
             const fres = doc.get(x, 'Resources') || res;
@@ -1569,9 +1579,16 @@ function imageFile(doc, x, max = 1100){
 
 /* ===================== PDF を書き出す ===================== */
 function fmt(v){ if (Number.isInteger(v)) return String(v); const s = v.toFixed(4).replace(/0+$/, '').replace(/\.$/, ''); return s === '-0' ? '0' : s; }
+/** もとの PDF の数は精度を落とさずに書く（Type3 の FontMatrix など小さな値が 0 にならないように） */
+function numStr(v){
+  if (!isFinite(v)) return '0';
+  if (Number.isInteger(v)) return String(v);
+  let s = v.toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
+  return s === '-0' || s === '' ? '0' : s;
+}
 function ser(o, out){
   if (o === null || o === undefined) out.push('null');
-  else if (typeof o === 'number') out.push(fmt(o));
+  else if (typeof o === 'number') out.push(numStr(o));
   else if (typeof o === 'boolean') out.push(String(o));
   else if (o instanceof Name){ let s = '/'; for (const ch of o.n){ const c = ch.charCodeAt(0); s += c < 0x21 || c > 0x7E || '()<>[]{}/%#'.includes(ch) ? '#' + c.toString(16).padStart(2, '0') : ch; } out.push(s); }
   else if (o instanceof Ref) out.push(o.num + ' ' + o.gen + ' R');
@@ -1658,6 +1675,9 @@ function analyze(u8, opt = {}){
     return L;
   });
   const bodySize = classify(pages);
+  // フォーム（XObject）が何回使われているか（ページをまたいで）
+  const formUse = new Map();
+  for (const P of pages) for (const st of P.r.streams) if (typeof st.sid === 'number') formUse.set(st.sid, (formUse.get(st.sid) || 0) + 1);
   const units = [];
   for (const P of pages){
     for (const B of [...P.blocks, ...(P.rblocks || [])]){
@@ -1696,13 +1716,13 @@ function analyze(u8, opt = {}){
   // 図（大きめの画像）
   const figures = [];
   for (const P of pages) for (const im of P.r.images){
-    if (im.inline || im.ref == null) continue;
+    if (im.inline || im.ref == null || !im.up) continue; // 回転・裏返しの図は字の位置が合わせられないので飛ばす
     const pw = im.x1 - im.x0, ph = im.y1 - im.y0;
     if (pw < 90 || ph < 60 || im.pw * im.ph < 30000) continue;
     if (figures.some(f => f.ref === im.ref && f.page === P.index)) continue;
     figures.push({page: P.index, ref: im.ref, x0: im.x0, y0: im.y0, x1: im.x1, y1: im.y1});
   }
-  return {doc, pages, units, figures, bodySize};
+  return {doc, pages, units, figures, bodySize, formUse};
 }
 /** 図の画像を取り出す（Claude に見せる用） */
 function figureImage(A, f, max){ const x = A.doc.getObj(f.ref); return x instanceof Stream ? imageFile(A.doc, x, max) : null; }
@@ -1718,9 +1738,10 @@ function tokens(ja, runs, scale){
   const re = /<m i="(\d+)"\s*\/>|<m i="(\d+)">\s*<\/m>/g;
   let last = 0, m;
   const text = t => {
-    t = t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&').replace(/<[^>]*>/g, '');
+    t = t.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
     t = t.replace(/[≤≥≈     ﬁﬂﬀﬃﬄ]/g, c => FIXCH[c]);
-    const parts = t.match(/[\x21-\x7E]+|\s+|[\s\S]/gu) || [];
+    // 英数字のかたまりは 1 つにする（長すぎるもの: URL・DOI などは 12 字ずつに切って、段からはみ出さないように）
+    const parts = (t.match(/[\x21-\x7E]+|\s+|[\s\S]/gu) || []).flatMap(p => p.length > 24 && /^[\x21-\x7E]+$/.test(p) ? p.match(/.{1,12}/g) : [p]);
     for (const p of parts){
       if (/^\s+$/.test(p)){ out.push({t: 's', s: ' ', w: 0.25}); continue; }
       let s = p; if (s.length === 2 && s.codePointAt(0) > 0xFFFF) s = '〓';
@@ -1917,12 +1938,16 @@ function render(A, tr, figs = []){
     };
     const draw = [];
     for (const [u, ja] of list){
-      for (const L of u.lines) for (const g of L.gl){
-        if (g.sp || g.sid === undefined) continue;
+      // 何か所でも使われるフォーム（ヘッダー・ロゴなど）の中の字は、消すとほかの場所からも消えるので訳さない
+      const gls = u.lines.flatMap(L => L.gl).filter(g => !g.sp && g.sid !== undefined);
+      if (gls.some(g => { const sid = r.streams[g.sid].sid; return typeof sid === 'number' && (A.formUse.get(sid) || 0) > 1; })) continue;
+      let d;
+      try { d = drawUnit(u, ja, null, mathFont); } catch (e){ continue; } // 描けなかったら英語のまま残す
+      draw.push(d);
+      for (const g of gls){
         if (!kills.has(g.sid)) kills.set(g.sid, new Map());
         const k = kills.get(g.sid); if (!k.has(g.oi)) k.set(g.oi, new Set()); k.get(g.oi).add(g.ci);
       }
-      try { draw.push(drawUnit(u, ja, null, mathFont)); } catch (e){ /* 1 つ失敗しても続ける */ }
     }
     // 図の中の文字（Claude が読んだもの）: 白い四角で隠して日本語を書く
     for (const f of fl){

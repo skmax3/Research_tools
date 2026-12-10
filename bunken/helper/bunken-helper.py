@@ -36,7 +36,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = 4
+VERSION = 5
 PORT = int(os.environ.get("BUNKEN_PORT", "8789"))
 HOME = os.path.join(os.path.expanduser("~"), ".bunken-helper")
 PDFS = os.path.join(HOME, "pdfs")
@@ -230,8 +230,16 @@ def run_claude(req, emit):
 
 
 # ───────── DeepL（キーはこの PC にだけ保存） ─────────
+class GlossError(RuntimeError):
+    pass
+
+
+DEEPL_WAIT = float(os.environ.get("BUNKEN_DEEPL_WAIT", "2"))  # 混んでいたときに待つ秒（2, 4, 8 秒）
+
+
 class DeepL:
     def __init__(self):
+        self.lock = threading.Lock()
         self.cfg = {}
         try:
             with open(DEEPL_FILE, encoding="utf-8") as f:
@@ -252,24 +260,35 @@ class DeepL:
             return DEEPL_API
         return "https://api-free.deepl.com" if self.cfg.get("key", "").endswith(":fx") else "https://api.deepl.com"
 
-    def req(self, method, path, body=None, ctype="application/json", raw=False, timeout=60):
+    def req(self, method, path, body=None, ctype="application/json", raw=False, timeout=60, retries=3):
         if not self.on:
             raise RuntimeError("DeepL の API キーがこの中継に入っていません（⚙︎ 設定 →「かんたん翻訳」で入れる）")
         data = json.dumps(body).encode("utf-8") if ctype == "application/json" and body is not None else body
         r = urllib.request.Request(self.base() + path, data=data, method=method, headers={
             "Authorization": "DeepL-Auth-Key " + self.cfg["key"], "User-Agent": "bunken-helper",
             **({"Content-Type": ctype} if data is not None else {})})
+        for i in range(retries + 1):
+            try:
+                with urllib.request.urlopen(r, timeout=timeout) as res:
+                    b = res.read()
+                    return b if raw else (json.loads(b) if b else {})
+            except urllib.error.HTTPError as e:
+                if i < retries and (e.code == 429 or e.code >= 500):  # 混んでいる・一時的な不調 → 少し待ってもう一度
+                    time.sleep(min(30, DEEPL_WAIT * 2 ** i))
+                    continue
+                return self._fail(e)
+            except urllib.error.URLError as e:
+                raise RuntimeError(f"DeepL につながりません: {e.reason}") from e
+
+    @staticmethod
+    def _fail(e):
         try:
-            with urllib.request.urlopen(r, timeout=timeout) as res:
-                b = res.read()
-                return b if raw else (json.loads(b) if b else {})
-        except urllib.error.HTTPError as e:
             msg = e.read()[:300].decode("utf-8", "replace")
-            hint = {403: "DeepL の API キーが正しくありません", 456: "今月の DeepL の無料枠（50 万字）を使い切りました",
-                    429: "DeepL が混んでいます。少し待ってもう一度", 413: "大きすぎて DeepL に送れません"}.get(e.code, "DeepL のエラー")
-            raise RuntimeError(f"{hint}（{e.code}: {msg}）") from e
-        except urllib.error.URLError as e:
-            raise RuntimeError(f"DeepL につながりません: {e.reason}") from e
+        except Exception:  # noqa: BLE001
+            msg = ""
+        hint = {403: "DeepL の API キーが正しくありません", 456: "今月の DeepL の無料枠（50 万字）を使い切りました",
+                429: "DeepL が混んでいます。少し待ってもう一度", 413: "大きすぎて DeepL に送れません"}.get(e.code, "DeepL のエラー")
+        raise RuntimeError(f"{hint}（{e.code}: {msg}）") from e
 
     def glossary(self, gloss):
         """用語集（「原語 = 訳語」の行）を DeepL の用語集にする。同じ内容なら作り直さない"""
@@ -283,30 +302,51 @@ class DeepL:
             return None
         tsv = "\n".join(rows)
         h = hashlib.sha256(tsv.encode("utf-8")).hexdigest()[:16]
-        if self.cfg.get("glossHash") == h and self.cfg.get("glossId"):
-            return self.cfg["glossId"]
-        try:
-            g = self.req("POST", "/v2/glossaries", {"name": "bunken-" + h, "source_lang": "en", "target_lang": "ja",
-                                                     "entries": tsv, "entries_format": "tsv"})
-        except RuntimeError:
-            return None  # 用語集が作れなくても訳はする
-        old = self.cfg.get("glossId")
-        if old:  # 古い用語集は消す（DeepL の用語集の数には上限がある）
+        with self.lock:  # 同時に 2 つ作らない
+            if self.cfg.get("glossHash") == h and self.cfg.get("glossId"):
+                return self.cfg["glossId"]
+            body = {"name": "bunken-" + h, "source_lang": "en", "target_lang": "ja", "entries": tsv, "entries_format": "tsv"}
             try:
-                self.req("DELETE", f"/v2/glossaries/{old}", raw=True)
+                g = self.req("POST", "/v2/glossaries", body)
             except RuntimeError:
-                pass
-        self.cfg.update(glossHash=h, glossId=g.get("glossary_id"))
-        secret_file(DEEPL_FILE, json.dumps(self.cfg))
-        return self.cfg["glossId"]
+                # 上限に達しているかもしれないので、前に作った bunken- の用語集を片づけてもう一度
+                try:
+                    for x in self.req("GET", "/v2/glossaries").get("glossaries", []):
+                        if str(x.get("name", "")).startswith("bunken-"):
+                            try:
+                                self.req("DELETE", f"/v2/glossaries/{x.get('glossary_id')}", raw=True)
+                            except RuntimeError:
+                                pass
+                    self.cfg.pop("glossId", None)
+                    g = self.req("POST", "/v2/glossaries", body)
+                except RuntimeError as e:
+                    raise GlossError(str(e)) from e
+            old = self.cfg.get("glossId")
+            if old:  # 古い用語集は消す（DeepL の用語集の数には上限がある）
+                try:
+                    self.req("DELETE", f"/v2/glossaries/{old}", raw=True)
+                except RuntimeError:
+                    pass
+            self.cfg.update(glossHash=h, glossId=g.get("glossary_id"))
+            secret_file(DEEPL_FILE, json.dumps(self.cfg))
+            return self.cfg["glossId"]
+
+    def gloss_safe(self, gloss):
+        """用語集が作れなくても訳はする。(id, エラーの文) を返す"""
+        try:
+            return self.glossary(gloss), ""
+        except GlossError as e:
+            return None, "用語集を DeepL に渡せませんでした（用語帳なしで訳しました）: " + str(e)[:200]
 
     def text(self, texts, gloss="", tags=False):
         """文の一覧を訳す。多いときは 50 文・3 万字ずつに分けて送る。
-        tags=True なら <m i="1"/> のような印（数式の場所）を残す"""
-        texts = [str(t) for t in texts][:4000]
-        if not texts or sum(len(t) for t in texts) > 400000:
-            raise RuntimeError("訳す文が空か、長すぎます（40 万字まで）")
-        gid = self.glossary(gloss)
+        tags=True なら <m i="1"/> のような印（数式の場所）を残す。(訳, 用語集のエラー) を返す"""
+        texts = [str(t) for t in texts]
+        if not texts:
+            raise RuntimeError("訳す文が空です")
+        if len(texts) > 4000 or sum(len(t) for t in texts) > 400000:
+            raise RuntimeError(f"一度に訳すには長すぎます（{len(texts)} か所・{sum(len(t) for t in texts):,} 字。4000 か所・40 万字まで）")
+        gid, gerr = self.gloss_safe(gloss)
         out, batch, size = [], [], 0
 
         def send():
@@ -329,7 +369,7 @@ class DeepL:
             size += len(t)
         if batch:
             send()
-        return out
+        return out, gerr
 
     def usage(self):
         return self.req("GET", "/v2/usage")
@@ -339,7 +379,7 @@ class DeepL:
         bnd = "bunken" + secrets.token_hex(8)
         parts = []
         fields = {"target_lang": "JA", "source_lang": "EN"}
-        gid = self.glossary(gloss)
+        gid, _ = self.gloss_safe(gloss)
         if gid:
             fields["glossary_id"] = gid
         for k, v in fields.items():
@@ -461,7 +501,9 @@ class Remote:
         path = f"results/{jid}.json"
         sha = None
         try:
-            sha = self.put_json(path, {"status": "running", "at": time.time()}, msg="bunken: running")
+            sha = self.put_json(path, {"status": "running", "at": time.time(), "v": VERSION}, msg="bunken: running")
+            if int(job.get("min") or 0) > VERSION:
+                raise RuntimeError("大学の Mac の中継が古い版です。Mac で「最新版にアップデート…」を押して、中継を起動し直してください")
             h = job.get("hash")
             if h:
                 if not valid_hash(h):
@@ -474,7 +516,8 @@ class Remote:
                         f.write(data)
             kind = job.get("type") or "ask"
             if kind == "deepl":
-                out = {"status": "done", "texts": DEEPL.text(job.get("texts") or [], job.get("gloss", ""), bool(job.get("tags")))}
+                texts, gerr = DEEPL.text(job.get("texts") or [], job.get("gloss", ""), bool(job.get("tags")))
+                out = {"status": "done", "texts": texts, "glossError": gerr}
             elif kind == "deepl-doc":
                 with open(pdf_path(h), "rb") as f:
                     ja = DEEPL.doc(f.read(), gloss=job.get("gloss", ""))
@@ -491,6 +534,7 @@ class Remote:
                        if r.get("type") == "done" else {"status": "error", "error": r.get("error", "")})
         except Exception as e:  # noqa: BLE001
             out = {"status": "error", "error": str(e)[:500]}
+        out["v"] = VERSION
         try:
             self.put_json(path, out, sha=sha, msg="bunken: done")
             self.done += 1
@@ -607,7 +651,8 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/deepl/usage":
                 return self.reply(200, {"deepl": DEEPL.on, "usage": DEEPL.usage() if DEEPL.on else None})
             if route == "/deepl/text":
-                return self.reply(200, {"texts": DEEPL.text(req.get("texts") or [], req.get("gloss", ""), bool(req.get("tags")))})
+                texts, gerr = DEEPL.text(req.get("texts") or [], req.get("gloss", ""), bool(req.get("tags")))
+                return self.reply(200, {"texts": texts, "glossError": gerr})
             if route == "/deepl/doc":
                 h = req.get("hash")
                 if not valid_hash(h) or not os.path.exists(pdf_path(h)):

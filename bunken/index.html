@@ -1322,7 +1322,7 @@ async function uploadPdfs(){
     p.cloud = {hash: h, size: blob.size};
   }
   for (const p of papers.filter(p => p.ja && !p.ja.up)){ // DeepL で訳した PDF
-    const blob = await fileGet('ja:' + p.ja.hash); if (!blob) continue;
+    const blob = await fileGet('ja:' + p.ja.hash); if (!blob || blob.size > 40e6) continue;
     setSync('訳した PDF を倉庫に送っています');
     await ghPutNew(`pdfs/${p.ja.hash}-ja.pdf`, b64enc(await blob.arrayBuffer()), 'bunken: DeepL の訳');
     p.ja.up = true;
@@ -1417,9 +1417,9 @@ async function remoteJob(job, msg, limit = 15 * 60000){
   const t0 = Date.now(); let taken = false;
   for (;;){
     await sleep(3000);
-    const m = await gh(`results/${id}.json`);
+    const m = await ghText(`results/${id}.json`);
     if (m){
-      const r = JSON.parse(b64utf8(m.content));
+      const r = JSON.parse(m.text);
       if (r.status === 'running'){ taken = true; continue; }
       gh(`results/${id}.json`, {method: 'DELETE', body: {message: 'bunken: 受け取り', sha: m.sha}}).catch(() => {});
       if (r.status === 'error') throw new Error('大学の Mac: ' + r.error);
@@ -2480,6 +2480,7 @@ $('#jaGo').onclick = async () => {
     const blob = new Blob([bytes], {type: 'application/pdf'});
     const h = await sha24(bytes.buffer);
     await fileSet('ja:' + h, blob);
+    if (p.ja?.hash && p.ja.hash !== h && p.ja.by === 'pdfja') fileDel('ja:' + p.ja.hash).catch(() => {}); // 前に作ったものは消す（端末の容量）
     p.ja = {hash: h, at: Date.now(), up: false, by: 'pdfja'}; p.updated = Date.now(); persist();
     step('できました', 1);
     if (rd.p === p){ if (rd.jaUrl) URL.revokeObjectURL(rd.jaUrl); rd.jaUrl = URL.createObjectURL(blob); showLang('ja'); }

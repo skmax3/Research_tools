@@ -442,8 +442,11 @@ class Remote:
             if not meta:
                 continue
             try:
-                job = json.loads(base64.b64decode(meta.get("content", "")).decode("utf-8"))
-            except ValueError:
+                if meta.get("content"):
+                    job = json.loads(base64.b64decode(meta["content"]).decode("utf-8"))
+                else:  # 1MB を超えると GitHub は中身を返さない（図の画像つきの依頼など）→ そのまま取ってくる
+                    job = json.loads((self.gh("GET", "jobs/" + name, raw=True) or b"").decode("utf-8"))
+            except (ValueError, RuntimeError):
                 job = None
             # 受け取った印に jobs/ から消す（ほかの中継と取り合わないように）
             try:

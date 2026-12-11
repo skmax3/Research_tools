@@ -71,6 +71,8 @@
 
 ### Claude Code 中継（`helper/`）
 - `bunken-helper.py`（Python 3 標準ライブラリだけ）。Mac は `start-mac.command`、Windows は `start-windows.bat`（Python が必要）をダブルクリック。
+- 自動起動（中継 v6、Mac）: `install-mac.command` を 1 回ダブルクリックすると、`bunken-helper.py` を `~/.bunken-helper/app/` に写し（書類フォルダの外なので、裏で動かしても macOS のファイル保護に止められない）、LaunchAgent `~/Library/LaunchAgents/io.github.skmax3.bunken-helper.plist`（RunAtLoad・KeepAlive・`caffeinate -is`・`BUNKEN_SERVICE=1`・ログは `~/.bunken-helper/helper.log`）に登録する。ターミナルで動いている中継は止める。合言葉は前と同じ。やめるときは `uninstall-mac.command`。自動起動にしてあると `start-mac.command` は「もう動いています」と出して終わる。
+- 更新（`POST /update`、遠隔は依頼 `{type: 'update', min: 6}`）: 自動起動のときだけ。GitHub Pages の `bunken/helper/bunken-helper.py` を取ってきて、先頭行・`VERSION = n`・`compile()` で確かめてから自分を置きかえ（前の版は `.bak`）、返事のあと終了 → launchd が起動し直す。アプリは ⚙︎ 設定 の「🔄 中継を最新版にする」「🔄 大学の Mac の中継を最新版にする」で使い、`/status` の `version`・`service` を「つながるか試す」に出す。アプリの `HELPER_LATEST` は中継の `VERSION` と同じにしておく（古い中継だと、開いたときに知らせる）。
 - `127.0.0.1:8789` だけで待ち受け。Origin が `https://skmax3.github.io`（とテスト用の localhost:8765）で、合言葉（`~/.bunken-helper/token`、起動時に表示）が合う要求だけ受け付ける。Chrome の Private/Local Network Access 用に `Access-Control-Allow-Private-Network: true` を返す。
 - `POST /pdf`（PDF 本体 → `~/.bunken-helper/pdfs/<sha256 先頭24桁>.pdf`）、`POST /ask`（JSON。PDF がなければ 409 → アプリが送ってから再送）、`GET /status`。
 - `/ask` は `claude -p --output-format stream-json --verbose --include-partial-messages --permission-mode dontAsk --allowedTools Read --disallowedTools Bash,Edit,Write,…` を PDF のフォルダを作業場所にして実行し、NDJSON（text / reset / session / done / error）で返す。ページ訳は Read の `pages` でそのページだけ読ませる。質問の2問目からは `--resume <セッション>`。

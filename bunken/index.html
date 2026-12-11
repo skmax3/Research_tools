@@ -461,7 +461,8 @@ a.btnlink{display:inline-block;background:var(--accent);color:#fff;border-radius
       <h3>Claude Code（この PC）の準備</h3>
       <p>1. この PC に Claude Code を入れて、ターミナルで <span class="mono">claude</span> を一度起動し、claude.ai のアカウントでログインしておく。<br>
          2. 研究ツール集のフォルダ（GitHub から取ってきたもの）の <span class="mono">bunken/helper/</span> にある<br>
-         　Mac: <span class="mono">start-mac.command</span>、Windows: <span class="mono">start-windows.bat</span> をダブルクリック。<br>
+         　Mac: <span class="mono">install-mac.command</span> を <b>1 回だけ</b>ダブルクリック（以後は Mac を起動するたびに裏で自動で動き、更新も下のボタンでできる）。<br>
+         　Windows: <span class="mono">start-windows.bat</span> をダブルクリック（使う間は窓を開いておく）。<br>
          3. 出てきた「合言葉」を下に入れて保存。初回だけ Chrome が「ローカル ネットワークへのアクセス」を聞いてくるので「許可」。</p>
       <div class="grid">
         <label class="s3">合言葉<input id="cTok" class="mono" autocomplete="off" placeholder="例: 3fa9c21b"></label>
@@ -473,9 +474,11 @@ a.btnlink{display:inline-block;background:var(--accent);color:#fff;border-radius
         <label>中継の場所（ふつうは変えない）<input id="cHelper" class="mono"></label>
       </div>
       <div class="row" style="margin-top:8px"><button id="cTestCode">つながるか試す</button><span id="cTestCodeOut" class="testout"></span></div>
+      <div class="row" style="margin-top:6px"><button id="cUpd" title="GitHub から最新の中継を取ってきて、起動し直す（自動起動にした Mac だけ）">🔄 中継を最新版にする</button><span id="cUpdOut" class="testout"></span></div>
       <h3 style="margin-top:12px">家・スマホから使う（大学の Mac で 1 回だけ）</h3>
       <p>先に「☁️ 同期」を設定してから、中継を起動した大学の Mac で下を押すと、家の Windows・iPhone・Android からの依頼を、この Mac の Claude Code が論文倉庫経由で受け取るようになります。Mac は中継が動いている間スリープしません。</p>
       <div class="row"><button id="cRemoteOn">この PC を家・スマホから使えるようにする</button><span id="cRemoteOut" class="testout"></span></div>
+      <div class="row" style="margin-top:6px"><button id="cUpdRemote" title="家・スマホから、論文倉庫経由で大学の Mac の中継を最新版にして起動し直す">🔄 大学の Mac の中継を最新版にする</button><span id="cUpdRemoteOut" class="testout"></span></div>
       <p style="margin-top:8px">お金はかかりませんが、プランの利用上限（5 時間ごとの枠など）を使います。中継は Claude に「PDF を読む」以外のこと（コマンド実行・ファイルの書き換え・Web 検索）をさせません。</p>
     </section>
     <section class="box eng-web">
@@ -1235,10 +1238,54 @@ $('#cTestCode').onclick = async () => {
   try {
     const s = await helperFetch('/status');
     const j = await s.json();
-    $('#cTestCodeOut').textContent = j.claude ? `✓ つながりました（${j.claudeVersion || 'Claude Code'}）` + (j.remote?.enabled ? '・家からの依頼も受付中' : '') : '△ 中継は動いていますが、claude コマンドが見つかりません（Claude Code を入れてください）';
+    const v = `・中継 v${j.version || '?'}` + (j.service ? '（自動起動）' : '（ターミナルで起動）') + ((+j.version || 0) < HELPER_LATEST ? '。新しい版があります →「🔄 中継を最新版にする」' : '');
+    $('#cTestCodeOut').textContent = (j.claude ? `✓ つながりました（${j.claudeVersion || 'Claude Code'}）` + (j.remote?.enabled ? '・家からの依頼も受付中' : '') : '△ 中継は動いていますが、claude コマンドが見つかりません（Claude Code を入れてください）') + v;
     saveCfg();
   } catch (e) { $('#cTestCodeOut').textContent = '✗ ' + e.message; }
 };
+
+/** 中継を最新版にして起動し直す（自動起動の Mac だけ）。新しい版の番号を返す */
+async function helperUpdate(say){
+  const st = await (await helperFetch('/status?quick=1')).json();
+  if (!st.service) throw new Error(MOD === '⌘'
+    ? 'この中継はターミナルから起動されているので、ここからは更新できません。GitHub Desktop で「Fetch origin」→「Pull origin」を押してから、bunken/helper/install-mac.command を 1 回ダブルクリックしてください（以後はこのボタンで更新できます）'
+    : 'Windows の中継はここからは更新できません。GitHub Desktop で「Fetch origin」→「Pull origin」を押してから、start-windows.bat を起動し直してください');
+  say('最新版を取ってきています…');
+  const r = await helperFetch('/update', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || '更新できませんでした ' + r.status);
+  say('中継を起動し直しています…');
+  await sleep(2500);
+  for (let i = 0; i < 30; i++){
+    try { const c = await fetch(cfg.helper + '/status?quick=1', {headers: {'x-bunken-token': cfg.token}}); if (c.ok){ const n = await c.json(); dlLocal.at = 0; rd.target = ''; return {from: st.version, to: n.version}; } } catch {}
+    await sleep(1000);
+  }
+  throw new Error('更新はしましたが、中継が起動し直しません。少し待ってから「つながるか試す」を押してください');
+}
+const updDone = ({from, to}) => to >= HELPER_LATEST ? `✓ 中継を最新版にしました（v${from} → v${to}）` : `△ v${to} のままです。GitHub に新しい版が届くまで数分かかることがあるので、少し待ってもう一度押してください`;
+$('#cUpd').onclick = async () => {
+  readCfg(); saveCfg(); const out = $('#cUpdOut'); out.textContent = '確かめています…';
+  try { out.textContent = updDone(await helperUpdate(t => out.textContent = t)); }
+  catch (e) { out.textContent = '✗ ' + e.message; }
+};
+$('#cUpdRemote').onclick = async () => {
+  const out = $('#cUpdRemoteOut');
+  try {
+    out.textContent = '大学の Mac に頼んでいます…（10 秒〜1 分）';
+    const r = await remoteJob({type: 'update', min: 6}, '大学の Mac の中継に、最新版にするよう頼みました');
+    out.textContent = updDone(r);
+  } catch (e) {
+    out.textContent = '✗ ' + (e.message === OLD_MAC || /ターミナルから起動/.test(e.message)
+      ? '大学の Mac の中継が、まだ自動起動になっていません。大学の Mac で一度だけ、GitHub Desktop の「Fetch origin」→「Pull origin」を押してから、bunken/helper/install-mac.command をダブルクリックしてください（以後はこのボタンで更新できます）'
+      : e.message);
+  }
+};
+// 開いたとき、この PC の中継が古ければ知らせる
+setTimeout(async () => {
+  if (cfg.engine !== 'code' || !cfg.token) return;
+  await localDeepl().catch(() => {});
+  if (dlLocal.ver && dlLocal.ver < HELPER_LATEST) toast('中継の新しい版があります。⚙︎ 設定 → Claude Code の「🔄 中継を最新版にする」を押してください', 8000);
+}, 4000);
 
 /* ---------- どこでも同期（自分の非公開 GitHub リポジトリ = 論文倉庫） ---------- */
 let sync = {repo: '', token: '', pdfs: true, last: 0, state: ''};
@@ -1409,8 +1456,9 @@ async function ensureCloudPdf(){
   return hash;
 }
 /** 論文倉庫の jobs/ に依頼を置き、大学の Mac の中継が results/ に書く返事を待つ */
-const UPDATE_HOW = '研究ツール集のフォルダを最新にして（GitHub Desktop なら「Fetch origin」→「Pull origin」を押す）、中継（Mac は bunken/helper/start-mac.command、Windows は start-windows.bat）を起動し直してください';
-const OLD_MAC = '大学の Mac の中継が古い版です。大学の Mac で' + UPDATE_HOW;
+const HELPER_LATEST = 6; // bunken-helper.py の VERSION と同じにする
+const UPDATE_HOW = '⚙︎ 設定 → Claude Code の「🔄 中継を最新版にする」を押してください（はじめてのときは、GitHub Desktop で「Fetch origin」→「Pull origin」を押してから、bunken/helper/install-mac.command を 1 回ダブルクリック。Windows は start-windows.bat を起動し直す）';
+const OLD_MAC = '大学の Mac の中継が古い版です。⚙︎ 設定 →「🔄 大学の Mac の中継を最新版にする」を押してください（それもできないときは、大学の Mac で GitHub Desktop の「Pull origin」を押してから bunken/helper/install-mac.command を 1 回ダブルクリック）';
 async function remoteJob(job, msg, limit = 15 * 60000){
   if (!syncReady()) throw new Error('家から大学の Mac に頼むには、先に「☁️ 同期」を設定してください');
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1475,7 +1523,7 @@ $('#cRemoteOn').onclick = async () => {
 async function helperFetch(path, opt = {}){
   let res;
   try { res = await fetch(cfg.helper + path, {...opt, headers: {'x-bunken-token': cfg.token, ...(opt.headers || {})}}); }
-  catch { throw new Error(`中継が動いていません。bunken/helper の ${MOD === '⌘' ? 'start-mac.command' : 'start-windows.bat'} をダブルクリックして起動してください（Chrome がローカル ネットワークへのアクセスを聞いてきたら「許可」）`); }
+  catch { throw new Error(`中継が動いていません。${MOD === '⌘' ? 'bunken/helper の install-mac.command を 1 回ダブルクリックしてください（以後は自動で動きます）' : 'bunken/helper の start-windows.bat をダブルクリックして起動してください'}（Chrome がローカル ネットワークへのアクセスを聞いてきたら「許可」）`); }
   if (res.status === 401) throw new Error('合言葉が違います（中継のウィンドウに出ている合言葉を ⚙︎ 設定 に入れてください）');
   if (res.status === 403) throw new Error('このページからは中継を使えません');
   return res;

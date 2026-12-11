@@ -36,7 +36,10 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = 5
+VERSION = 6
+# 自動起動（Mac は install-mac.command で登録）で動いているとき 1。このときだけブラウザから更新・再起動できる
+SERVICE = os.environ.get("BUNKEN_SERVICE") == "1"
+UPDATE_URL = os.environ.get("BUNKEN_UPDATE_URL", "https://skmax3.github.io/Research_tools/bunken/helper/bunken-helper.py")
 PORT = int(os.environ.get("BUNKEN_PORT", "8789"))
 HOME = os.path.join(os.path.expanduser("~"), ".bunken-helper")
 PDFS = os.path.join(HOME, "pdfs")
@@ -503,7 +506,7 @@ class Remote:
         try:
             sha = self.put_json(path, {"status": "running", "at": time.time(), "v": VERSION}, msg="bunken: running")
             if int(job.get("min") or 0) > VERSION:
-                raise RuntimeError("大学の Mac の中継が古い版です。大学の Mac で研究ツール集のフォルダを最新にして（GitHub Desktop なら「Fetch origin」→「Pull origin」を押す）、中継（Mac は bunken/helper/start-mac.command、Windows は start-windows.bat）を起動し直してください")
+                raise RuntimeError("大学の Mac の中継が古い版です。⚙︎ 設定 →「🔄 大学の Mac の中継を最新版にする」を押してください（それもできないときは、大学の Mac で GitHub Desktop の「Pull origin」を押してから bunken/helper/install-mac.command を 1 回ダブルクリック）")
             h = job.get("hash")
             if h:
                 if not valid_hash(h):
@@ -515,6 +518,12 @@ class Remote:
                     with open(pdf_path(h), "wb") as f:
                         f.write(data)
             kind = job.get("type") or "ask"
+            if kind == "update":
+                out = {"status": "done", **self_update()}
+                self.put_json(path, {**out, "v": VERSION}, sha=sha, msg="bunken: done")
+                self.done += 1
+                restart_soon()
+                return
             if kind == "deepl":
                 texts, gerr = DEEPL.text(job.get("texts") or [], job.get("gloss", ""), bool(job.get("tags")))
                 out = {"status": "done", "texts": texts, "glossError": gerr}
@@ -540,6 +549,40 @@ class Remote:
             self.done += 1
         except Exception as e:  # noqa: BLE001
             self.last_error = str(e)[:300]
+
+
+def self_update():
+    """GitHub Pages から最新の中継を取ってきて、自分を置きかえる（自動起動のときだけ）"""
+    if not SERVICE:
+        raise RuntimeError("この中継はターミナルから起動されているので、ブラウザからは更新できません。"
+                           "bunken/helper/install-mac.command を一度ダブルクリックして自動起動にしてください")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(UPDATE_URL, headers={"User-Agent": "bunken-helper", "Cache-Control": "no-cache"}), timeout=60) as r:
+            code = r.read()
+    except (urllib.error.URLError, OSError) as e:
+        raise RuntimeError(f"最新版を取ってこられません: {e}") from e
+    m = re.search(rb"^VERSION = (\d+)$", code, re.M)
+    if not code.startswith(b"#!/usr/bin/env python3") or b"bunken-helper" not in code or not m:
+        raise RuntimeError("取ってきたものが中継のプログラムではありません")
+    try:
+        compile(code, "bunken-helper.py", "exec")
+    except SyntaxError as e:
+        raise RuntimeError(f"取ってきた中継が壊れています: {e}") from e
+    me = os.path.abspath(__file__)
+    shutil.copyfile(me, me + ".bak")  # 1 つ前の版を残しておく
+    tmp = me + ".new"
+    with open(tmp, "wb") as f:
+        f.write(code)
+    os.replace(tmp, me)
+    return {"ok": True, "from": VERSION, "to": int(m.group(1))}
+
+
+def restart_soon():
+    """返事を送ってから終わる。自動起動（launchd）がすぐ起動し直す"""
+    def bye():
+        time.sleep(1.0)
+        os._exit(0)
+    threading.Thread(target=bye, daemon=True).start()
 
 
 REMOTE = None
@@ -602,7 +645,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001
                 ver = f"（確認できません: {e}）"
         self.reply(200, {"app": "bunken-helper", "version": VERSION, "claude": CLAUDE or "", "claudeVersion": ver,
-                         "remote": REMOTE.info(), "deepl": DEEPL.on})
+                         "remote": REMOTE.info(), "deepl": DEEPL.on, "service": SERVICE})
 
     # ---- POST /pdf, /ask, /remote ----
     def do_POST(self):
@@ -628,6 +671,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.ask(req)
         if route.startswith("/deepl/"):
             return self.deepl(route, req)
+        if route == "/update":
+            try:
+                r = self_update()
+            except RuntimeError as e:
+                return self.reply(409, {"error": str(e)})
+            self.reply(200, r)
+            restart_soon()
+            return None
         if route == "/remote":
             repo = str(req.get("repo", ""))
             if req.get("enabled") and not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
@@ -713,8 +764,11 @@ def main():
     print(" DeepL: " + ("API キーあり（Claude を呼ばずにすぐ訳せます）" if DEEPL.on else "未設定（使うなら ⚙︎ 設定 →「かんたん翻訳」でキーを入れる）"))
     if REMOTE.on:
         print(f" 🌐 遠隔: 論文倉庫 {REMOTE.cfg.get('repo')} の依頼を {POLL_SEC:g} 秒ごとに見に行きます（家のスマホなどから使えます）")
-    print(" 使っている間は、このウィンドウを開いたままにしてください（閉じると止まります）。")
-    if sys.platform == "darwin":
+    if SERVICE:
+        print(" 自動起動で動いています（Mac を起動するたびに自動で動きます）。更新はブラウザの ⚙︎ 設定から。")
+    else:
+        print(" 使っている間は、このウィンドウを開いたままにしてください（閉じると止まります）。")
+    if sys.platform == "darwin" and not SERVICE:
         try:
             subprocess.run(["pbcopy"], input=TOKEN, text=True, timeout=5)
             print(" （合言葉はクリップボードにもコピーしました）")
